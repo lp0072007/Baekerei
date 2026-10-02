@@ -14,6 +14,7 @@ const sql = require('mssql');
 const { checkStatement } = require('./sqlGuard');
 const { verifyPassword, isHashed, DUMMY_HASH } = require('./lib/passwords');
 const { createAuditLog } = require('./lib/audit');
+const { registerCrud } = require('./lib/crud');
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -446,6 +447,8 @@ function serialize(value) {
   if (typeof value === 'object') return JSON.stringify(value);
   return value;
 }
+
+registerCrud(api, { getPool, resolveDatabase, audit, config, wrap });
 
 app.use('/api', api);
 

@@ -2,11 +2,16 @@
 
 A web-based SQL browser for **Microsoft SQL Server**, protected by a login page.
 
-- **Login page:** only the configured users can get in (by default `Fabian`, `Oli` and `Schuetti`, all with password `WI01`).
-- **Sidebar:** pick a database from the dropdown. The tables (and views) of that database are listed below it, and clicking one runs `SELECT TOP (100) *` on it.
-- **SQL editor:** write SQL and run it with the button or **Ctrl + Enter**.
-- **Results:** shown as a table, including multiple result sets and rows affected by `INSERT`s.
-- **Status button:** shows server, version, SQL login and the current user, and has the logout button.
+- **Login page:** only the configured users can get in.
+- **Shell bar:** menu button, database picker, global search (**Ctrl + K**), user menu with status and logout.
+- **Side navigation:** home, SQL console and every table and view with its row count; collapsible.
+- **Launchpad (home):** one tile per table with its row count.
+- **Table app:** search, sort by clicking a column, paging, CSV export; **create, edit and delete** records in a side panel. The form is built from the column types (number, date picker, switch for bit, …) and validates required fields and lengths. **Ctrl + S** saves, **Esc** closes.
+- **SQL console:** write SQL and run it with **Ctrl + Enter**; multiple result sets as tabs, CSV export.
+
+### Enabling create / edit / delete
+
+The buttons follow `ALLOWED_STATEMENTS`: `INSERT` = create, `UPDATE` = edit, `DELETE` = delete. Editing and deleting need a primary key; views are read-only. The SQL login also needs the matching rights, e.g. `GRANT INSERT, UPDATE TO dbbrowser;`. The app builds these statements itself with typed parameters, so values typed into the form can never become SQL.
 
 ## Requirements
 
@@ -78,7 +83,7 @@ CREATE LOGIN dbbrowser WITH PASSWORD = 'A-Long-Password-2026!', CHECK_POLICY = O
 USE Baekerei;
 CREATE USER dbbrowser FOR LOGIN dbbrowser;
 ALTER ROLE db_datareader ADD MEMBER dbbrowser;   -- SELECT
-GRANT INSERT TO dbbrowser;                       -- INSERT
+GRANT INSERT, UPDATE TO dbbrowser;               -- INSERT + edit (add DELETE only if wanted)
 ```
 
 ## Security measures
