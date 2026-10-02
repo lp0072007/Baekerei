@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Datenbankbrowser</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono&display=swap">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1.5"/><path d="M3 8h18M3 12h18M3 16h18"/></svg>
+      <div>
+        <div class="brand-title">Datenbankbrowser</div>
+        <div class="brand-sub">Microsoft SQL Server (Created by SM Unternehmensberatung, Manfred Schüttengruber 10/2026)</div>
+      </div>
+    </div>
+    <div class="top-right">
+      <span class="conn-label" id="connLabel">Verbinde …</span>
+      <button class="btn-ghost" id="statusBtn" type="button" aria-haspopup="true" aria-expanded="false">
+        <span class="dot" id="statusDot"></span> Status
+      </button>
+    </div>
+    <div class="popover" id="statusPopover" hidden>
+      <dl id="statusList"></dl>
+      <form method="post" action="/logout"><button class="btn-secondary" type="submit">Abmelden</button></form>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <label class="side-label" for="dbSelect">Datenbank</label>
+      <select class="select" id="dbSelect"></select>
+
+      <div class="side-head">
+        <h2>Tabellen</h2>
+        <button class="icon-btn" id="refreshBtn" type="button" title="Tabellen neu laden" aria-label="Tabellen neu laden">&#8635;</button>
+      </div>
+      <ul class="table-list" id="tableList"></ul>
+    </aside>
+
+    <main class="main">
+      <div class="page-head">
+        <div>
+          <h1>SQL-Abfrage</h1>
+          <p>Links Datenbank und Tabelle auswählen oder eine SQL-Anweisung eingeben.</p>
+          <p class="allowed" id="allowedInfo"></p>
+        </div>
+        <span class="hint">Strg + Enter</span>
+      </div>
+
+      <div class="section-title">SQL-Editor</div>
+      <textarea class="editor" id="editor" spellcheck="false" aria-label="SQL-Editor">SELECT TOP (100) *
+FROM INFORMATION_SCHEMA.TABLES;</textarea>
+
+      <div class="actions">
+        <button class="btn-primary" id="runBtn" type="button">Abfrage ausführen</button>
+        <span class="meta" id="meta"></span>
+      </div>
+
+      <div class="section-title">Ergebnis</div>
+      <div class="result" id="result">
+        <div class="placeholder">Führe eine Abfrage aus, um Daten anzuzeigen.</div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
