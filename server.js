@@ -20,6 +20,11 @@ const list = (value) =>
     .map((s) => s.trim())
     .filter(Boolean);
 
+// The default instance (MSSQLSERVER) is reached by port, never by instance name
+const instanceName = /^mssqlserver$/i.test((process.env.DB_INSTANCE || '').trim())
+  ? ''
+  : (process.env.DB_INSTANCE || '').trim();
+
 const config = {
   port: parseInt(process.env.PORT, 10) || 3000,
   sessionSecret: process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
@@ -34,14 +39,14 @@ const config = {
   allowedDatabases: list(process.env.DB_ALLOWED_DATABASES),
   db: {
     server: process.env.DB_SERVER || 'localhost',
-    port: process.env.DB_INSTANCE ? undefined : parseInt(process.env.DB_PORT, 10) || 1433,
+    port: instanceName ? undefined : parseInt(process.env.DB_PORT, 10) || 1433,
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
     requestTimeout: parseInt(process.env.QUERY_TIMEOUT_MS, 10) || 30000,
     connectionTimeout: 15000,
     pool: { max: 10, min: 0, idleTimeoutMillis: 30000 },
     options: {
-      instanceName: process.env.DB_INSTANCE || undefined,
+      instanceName: instanceName || undefined,
       encrypt: process.env.DB_ENCRYPT === 'true',
       trustServerCertificate: process.env.DB_TRUST_SERVER_CERTIFICATE !== 'false',
     },
