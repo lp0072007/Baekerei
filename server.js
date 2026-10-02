@@ -2,13 +2,18 @@
 
 require('dotenv').config();
 
-const crypto = require('crypto');
+const fs = require('fs');
+const os = require('os');
 const path = require('path');
+const http = require('http');
+const https = require('https');
 const express = require('express');
 const session = require('express-session');
 const sql = require('mssql');
 
 const { checkStatement } = require('./sqlGuard');
+const { verifyPassword, isHashed, DUMMY_HASH } = require('./lib/passwords');
+const { createAuditLog } = require('./lib/audit');
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -20,29 +25,44 @@ const list = (value) =>
     .map((s) => s.trim())
     .filter(Boolean);
 
+const int = (value, fallback) => {
+  const n = parseInt(value, 10);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+};
+
 // The default instance (MSSQLSERVER) is reached by port, never by instance name
 const instanceName = /^mssqlserver$/i.test((process.env.DB_INSTANCE || '').trim())
   ? ''
   : (process.env.DB_INSTANCE || '').trim();
 
+const useHttps = process.env.HTTPS === 'true';
+
 const config = {
-  port: parseInt(process.env.PORT, 10) || 3000,
-  sessionSecret: process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
-  cookieSecure: process.env.COOKIE_SECURE === 'true',
-  users: list(process.env.APP_USERS || 'Fabian:WI01,Oli:WI01,Schuetti:WI01').map((entry) => {
+  host: process.env.HOST || '127.0.0.1',
+  port: int(process.env.PORT, 3000),
+  https: useHttps,
+  tlsCert: process.env.TLS_CERT || 'certs/cert.pem',
+  tlsKey: process.env.TLS_KEY || 'certs/key.pem',
+  trustProxy: process.env.TRUST_PROXY || '',
+  sessionSecret: process.env.SESSION_SECRET || '',
+  cookieSecure: useHttps || process.env.COOKIE_SECURE === 'true',
+  sessionIdleMs: int(process.env.SESSION_IDLE_MINUTES, 30) * 60 * 1000,
+  sessionMaxMs: int(process.env.SESSION_MAX_HOURS, 8) * 60 * 60 * 1000,
+  auditLog: process.env.AUDIT_LOG === undefined ? 'logs/audit.log' : process.env.AUDIT_LOG,
+  users: list(process.env.APP_USERS).map((entry) => {
     const idx = entry.indexOf(':');
     return { name: entry.slice(0, idx), password: entry.slice(idx + 1) };
   }),
   allowedStatements: list(process.env.ALLOWED_STATEMENTS || 'SELECT,INSERT').map((s) => s.toUpperCase()),
-  maxRows: parseInt(process.env.MAX_ROWS, 10) || 5000,
+  maxRows: int(process.env.MAX_ROWS, 5000),
   defaultDatabase: process.env.DB_DEFAULT_DATABASE || '',
   allowedDatabases: list(process.env.DB_ALLOWED_DATABASES),
   db: {
     server: process.env.DB_SERVER || 'localhost',
-    port: instanceName ? undefined : parseInt(process.env.DB_PORT, 10) || 1433,
+    port: instanceName ? undefined : int(process.env.DB_PORT, 1433),
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
-    requestTimeout: parseInt(process.env.QUERY_TIMEOUT_MS, 10) || 30000,
+    requestTimeout: int(process.env.QUERY_TIMEOUT_MS, 30000),
     connectionTimeout: 15000,
     pool: { max: 10, min: 0, idleTimeoutMillis: 30000 },
     options: {
@@ -53,9 +73,56 @@ const config = {
   },
 };
 
-if (!process.env.SESSION_SECRET) {
-  console.warn('WARN: SESSION_SECRET not set - using a random secret (sessions reset on restart).');
+// ---------------------------------------------------------------------------
+// Startup checks - refuse to run with an insecure configuration
+// ---------------------------------------------------------------------------
+
+const KNOWN_PLACEHOLDERS = [
+  'change-me-to-a-long-random-string',
+  'pick-any-long-random-text-here',
+  'test-secret',
+];
+
+function fail(lines) {
+  console.error('\nFEHLER: Unsichere oder unvollständige Konfiguration in .env\n');
+  for (const line of lines) console.error('  ' + line);
+  console.error('');
+  process.exit(1);
 }
+
+if (!config.sessionSecret || config.sessionSecret.length < 32 || KNOWN_PLACEHOLDERS.includes(config.sessionSecret)) {
+  fail([
+    'SESSION_SECRET fehlt, ist zu kurz (min. 32 Zeichen) oder ist noch der Beispielwert.',
+    'Neuen Wert erzeugen mit:  npm run secret',
+    'und in .env eintragen: SESSION_SECRET=<ausgegebener Wert>',
+  ]);
+}
+
+if (!config.users.length || config.users.some((u) => !u.name || !u.password)) {
+  fail(['APP_USERS fehlt oder ist ungültig. Format: Benutzer:Passwort,Benutzer:Passwort', 'Tipp: npm run hash-password']);
+}
+
+const plainUsers = config.users.filter((u) => !isHashed(u.password)).map((u) => u.name);
+if (plainUsers.length) {
+  console.warn(`WARNUNG: Passwörter im Klartext für: ${plainUsers.join(', ')}`);
+  console.warn('         Mit "npm run hash-password" gehashte Passwörter erzeugen.\n');
+}
+
+if (/^sa$/i.test(config.db.user || '')) {
+  console.warn('WARNUNG: Die App verbindet sich als "sa" (volle Server-Rechte).');
+  console.warn('         Empfohlen: eigener SQL-Login mit nur SELECT/INSERT (siehe README).\n');
+}
+
+let tlsOptions = null;
+if (config.https) {
+  try {
+    tlsOptions = { cert: fs.readFileSync(config.tlsCert), key: fs.readFileSync(config.tlsKey) };
+  } catch (err) {
+    fail([`HTTPS=true, aber Zertifikat nicht lesbar: ${err.message}`, 'Zertifikat erstellen mit: npm run make-cert']);
+  }
+}
+
+const audit = createAuditLog(config.auditLog);
 
 // ---------------------------------------------------------------------------
 // SQL Server connection pools (one per database)
@@ -104,49 +171,68 @@ async function resolveDatabase(requested) {
 // Authentication helpers
 // ---------------------------------------------------------------------------
 
-function safeEqual(a, b) {
-  const ha = crypto.createHash('sha256').update(String(a)).digest();
-  const hb = crypto.createHash('sha256').update(String(b)).digest();
-  return crypto.timingSafeEqual(ha, hb);
-}
-
 function findUser(name, password) {
-  const user = config.users.find((u) => u.name.toLowerCase() === String(name || '').trim().toLowerCase());
+  const wanted = String(name || '').trim().toLowerCase();
+  const user = config.users.find((u) => u.name.toLowerCase() === wanted);
   if (!user) {
-    safeEqual(password, 'dummy'); // keep timing similar
+    verifyPassword(String(password || ''), DUMMY_HASH); // keep timing similar
     return null;
   }
-  return safeEqual(password, user.password) ? user : null;
+  return verifyPassword(String(password || ''), user.password) ? user : null;
 }
 
-// Simple brute-force protection: max 5 failed logins per IP in 15 minutes
-const failedLogins = new Map();
+// Brute-force protection: max 5 failed logins per IP and per username in 15 minutes
 const LOCK_WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILURES = 5;
+const failures = new Map();
 
-function isLocked(ip) {
-  const entry = failedLogins.get(ip);
+function isLocked(key) {
+  const entry = failures.get(key);
   if (!entry) return false;
   if (Date.now() - entry.first > LOCK_WINDOW_MS) {
-    failedLogins.delete(ip);
+    failures.delete(key);
     return false;
   }
   return entry.count >= MAX_FAILURES;
 }
 
-function recordFailure(ip) {
-  const entry = failedLogins.get(ip);
-  if (!entry || Date.now() - entry.first > LOCK_WINDOW_MS) {
-    failedLogins.set(ip, { count: 1, first: Date.now() });
-  } else {
-    entry.count += 1;
-  }
+function recordFailure(key) {
+  const entry = failures.get(key);
+  if (!entry || Date.now() - entry.first > LOCK_WINDOW_MS) failures.set(key, { count: 1, first: Date.now() });
+  else entry.count += 1;
 }
 
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, entry] of failures) if (now - entry.first > LOCK_WINDOW_MS) failures.delete(key);
+}, LOCK_WINDOW_MS).unref();
+
 function requireAuth(req, res, next) {
-  if (req.session && req.session.user) return next();
+  const s = req.session;
+  if (s && s.user) {
+    if (Date.now() - (s.loginAt || 0) <= config.sessionMaxMs) return next();
+    audit.write('session_expired', { user: s.user, ip: req.ip });
+    return s.destroy(() => deny(req, res));
+  }
+  return deny(req, res);
+}
+
+function deny(req, res) {
   if (req.originalUrl.startsWith('/api/')) return res.status(401).json({ error: 'Nicht angemeldet.' });
   return res.redirect('/');
+}
+
+// Reject cross-site form/API posts (in addition to SameSite cookies)
+function sameOrigin(req, res, next) {
+  const origin = req.get('origin');
+  if (!origin) return next();
+  try {
+    if (new URL(origin).host === req.get('host')) return next();
+  } catch (e) {
+    /* invalid origin */
+  }
+  audit.write('blocked_origin', { ip: req.ip, origin, path: req.path });
+  return res.status(403).json({ error: 'Ungültige Herkunft der Anfrage.' });
 }
 
 // ---------------------------------------------------------------------------
@@ -155,28 +241,44 @@ function requireAuth(req, res, next) {
 
 const app = express();
 app.disable('x-powered-by');
-app.set('trust proxy', 1);
+// Only trust X-Forwarded-For when a reverse proxy is really in front of the app
+if (config.trustProxy) app.set('trust proxy', /^\d+$/.test(config.trustProxy) ? Number(config.trustProxy) : config.trustProxy);
 
 app.use((req, res, next) => {
   res.set({
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'same-origin',
-    'Content-Security-Policy':
-      "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:",
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Cross-Origin-Resource-Policy': 'same-origin',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+    'Content-Security-Policy': [
+      "default-src 'self'",
+      "script-src 'self'",
+      "style-src 'self' https://fonts.googleapis.com",
+      'font-src https://fonts.gstatic.com',
+      "img-src 'self' data:",
+      "connect-src 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'none'",
+      "base-uri 'none'",
+      "object-src 'none'",
+    ].join('; '),
   });
+  if (config.https) res.set('Strict-Transport-Security', 'max-age=86400');
   next();
 });
 
 app.use(express.json({ limit: '1mb' }));
-app.use(express.urlencoded({ extended: false }));
+app.use(express.urlencoded({ extended: false, limit: '10kb' }));
 app.use(
   session({
     name: 'dbbrowser.sid',
     secret: config.sessionSecret,
     resave: false,
+    rolling: true, // idle timeout: every request extends the session
     saveUninitialized: false,
-    cookie: { httpOnly: true, sameSite: 'strict', secure: config.cookieSecure, maxAge: 8 * 60 * 60 * 1000 },
+    cookie: { httpOnly: true, sameSite: 'strict', secure: config.cookieSecure, maxAge: config.sessionIdleMs },
   })
 );
 
@@ -184,29 +286,43 @@ app.use('/static', express.static(path.join(__dirname, 'public'), { index: false
 
 // Landing page: login form, or the browser when already logged in
 app.get('/', (req, res) => {
-  const page = req.session.user ? 'app.html' : 'login.html';
+  const s = req.session;
+  const loggedIn = s.user && Date.now() - (s.loginAt || 0) <= config.sessionMaxMs;
   res.set('Cache-Control', 'no-store');
-  res.sendFile(path.join(__dirname, 'views', page));
+  res.sendFile(path.join(__dirname, 'views', loggedIn ? 'app.html' : 'login.html'));
 });
 
-app.post('/login', (req, res) => {
+app.post('/login', sameOrigin, (req, res) => {
   const ip = req.ip;
-  if (isLocked(ip)) return res.redirect('/?error=locked');
+  const username = String(req.body.username || '').trim().slice(0, 100);
+  const userKey = 'user:' + username.toLowerCase();
 
-  const user = findUser(req.body.username, req.body.password);
+  if (isLocked('ip:' + ip) || isLocked(userKey)) {
+    audit.write('login_locked', { user: username, ip });
+    return res.redirect('/?error=locked');
+  }
+
+  const user = findUser(username, req.body.password);
   if (!user) {
-    recordFailure(ip);
+    recordFailure('ip:' + ip);
+    recordFailure(userKey);
+    audit.write('login_failed', { user: username, ip });
     return res.redirect('/?error=invalid');
   }
-  failedLogins.delete(ip);
+
+  failures.delete('ip:' + ip);
+  failures.delete(userKey);
   req.session.regenerate((err) => {
     if (err) return res.redirect('/?error=server');
     req.session.user = user.name;
+    req.session.loginAt = Date.now();
+    audit.write('login', { user: user.name, ip });
     res.redirect('/');
   });
 });
 
-app.post('/logout', (req, res) => {
+app.post('/logout', sameOrigin, (req, res) => {
+  if (req.session.user) audit.write('logout', { user: req.session.user, ip: req.ip });
   req.session.destroy(() => {
     res.clearCookie('dbbrowser.sid');
     res.redirect('/');
@@ -219,6 +335,7 @@ app.post('/logout', (req, res) => {
 
 const api = express.Router();
 api.use(requireAuth);
+api.use((req, res, next) => (req.method === 'GET' ? next() : sameOrigin(req, res, next)));
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
@@ -273,16 +390,27 @@ api.post(
   '/query',
   wrap(async (req, res) => {
     const text = String(req.body.sql || '');
+    const user = req.session.user;
     if (!text.trim()) return res.status(400).json({ error: 'Bitte eine SQL-Anweisung eingeben.' });
 
-    const check = checkStatement(text, config.allowedStatements);
-    if (!check.ok) return res.status(403).json({ error: check.error });
-
     const database = await resolveDatabase(req.body.db);
-    const pool = await getPool(database);
 
+    const check = checkStatement(text, config.allowedStatements);
+    if (!check.ok) {
+      audit.write('query_blocked', { user, ip: req.ip, db: database, sql: text, reason: check.error });
+      return res.status(403).json({ error: check.error });
+    }
+
+    const pool = await getPool(database);
     const started = Date.now();
-    const result = await pool.request().query(text);
+    let result;
+    try {
+      result = await pool.request().query(text);
+    } catch (err) {
+      audit.write('query_error', { user, ip: req.ip, db: database, sql: text, error: err.message, ms: Date.now() - started });
+      err.status = 400;
+      throw err;
+    }
     const durationMs = Date.now() - started;
 
     const resultSets = (result.recordsets || []).map((rs) => {
@@ -297,7 +425,15 @@ api.post(
       return { columns, rows, totalRows: rs.length, truncated: rs.length > config.maxRows };
     });
 
-    console.log(`[query] ${req.session.user}@${database} (${durationMs} ms): ${text.replace(/\s+/g, ' ').slice(0, 200)}`);
+    audit.write('query', {
+      user,
+      ip: req.ip,
+      db: database,
+      sql: text,
+      ms: durationMs,
+      rows: resultSets.reduce((n, rs) => n + rs.totalRows, 0),
+      rowsAffected: (result.rowsAffected || []).reduce((a, b) => a + b, 0),
+    });
     res.json({ database, durationMs, rowsAffected: result.rowsAffected, resultSets });
   })
 );
@@ -315,12 +451,30 @@ app.use('/api', api);
 
 // Errors -> JSON for the API
 app.use((err, req, res, _next) => {
-  const status = err.status || 500;
+  const status = err.status || (err.type === 'entity.too.large' ? 413 : 500);
   if (status >= 500) console.error('[error]', err.message);
   res.status(status).json({ error: err.message || 'Unbekannter Fehler.' });
 });
 
-app.listen(config.port, () => {
-  console.log(`Datenbankbrowser running on http://localhost:${config.port}`);
+// ---------------------------------------------------------------------------
+// Start
+// ---------------------------------------------------------------------------
+
+const server = config.https ? https.createServer(tlsOptions, app) : http.createServer(app);
+const scheme = config.https ? 'https' : 'http';
+
+server.listen(config.port, config.host, () => {
+  console.log(`Datenbankbrowser läuft auf ${scheme}://localhost:${config.port}`);
+  if (config.host === '0.0.0.0' || config.host === '::') {
+    for (const iface of Object.values(os.networkInterfaces())) {
+      for (const a of iface || []) {
+        if (!a.internal && a.family === 'IPv4') console.log(`  im Netzwerk: ${scheme}://${a.address}:${config.port}`);
+      }
+    }
+    if (!config.https) console.warn('WARNUNG: Im Netzwerk erreichbar, aber ohne HTTPS - Passwörter gehen unverschlüsselt über das Netz.');
+  } else {
+    console.log(`  nur von diesem Rechner erreichbar (HOST=${config.host})`);
+  }
   console.log(`SQL Server: ${config.db.server}${config.db.options.instanceName ? '\\' + config.db.options.instanceName : ':' + config.db.port}`);
+  if (config.auditLog) console.log(`Audit-Log: ${audit.path}`);
 });

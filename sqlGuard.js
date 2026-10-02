@@ -32,10 +32,12 @@ function checkStatement(text, allowed) {
 
   const found = new Set();
   const words = cleaned.match(/[A-Z_][A-Z0-9_@#$]*/g) || [];
-  for (const word of words) {
+  words.forEach((word, i) => {
     if (STATEMENT_KEYWORDS.includes(word)) found.add(word === 'EXECUTE' ? 'EXEC' : word);
     if (word.startsWith('SP_') || word.startsWith('XP_')) found.add('EXEC');
-  }
+    // INTO outside of INSERT/MERGE (e.g. SELECT ... INTO NewTable) creates a table
+    if (word === 'INTO' && words[i - 1] !== 'INSERT' && words[i - 1] !== 'MERGE') found.add('SELECT INTO');
+  });
 
   if (found.size === 0) {
     return { ok: false, error: `Keine erlaubte Anweisung gefunden. Freigegeben: ${allowed.join(', ')}` };

@@ -6,7 +6,10 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "check-db": "node check-db.js"
+    "check-db": "node check-db.js",
+    "hash-password": "node hash-password.js",
+    "make-cert": "node make-cert.js",
+    "secret": "node -e \"console.log(require('crypto').randomBytes(48).toString('hex'))\""
   },
   "engines": {
     "node": ">=18"
@@ -15,6 +18,7 @@
     "dotenv": "^16.4.5",
     "express": "^4.21.2",
     "express-session": "^1.18.1",
-    "mssql": "^11.0.1"
+    "mssql": "^11.0.1",
+    "selfsigned": "^5.5.0"
   }
 }
