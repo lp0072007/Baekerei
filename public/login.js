@@ -6,9 +6,17 @@
   };
   var code = new URLSearchParams(location.search).get('error');
   if (code && messages[code]) {
-    var el = document.getElementById('alert');
-    el.textContent = messages[code];
-    el.hidden = false;
+    document.getElementById('alertText').textContent = messages[code];
+    document.getElementById('alert').hidden = false;
     history.replaceState(null, '', '/');
   }
+
+  var pw = document.getElementById('password');
+  var reveal = document.getElementById('reveal');
+  reveal.addEventListener('click', function () {
+    var show = pw.type === 'password';
+    pw.type = show ? 'text' : 'password';
+    reveal.setAttribute('aria-label', show ? 'Passwort verbergen' : 'Passwort anzeigen');
+    pw.focus();
+  });
 })();
