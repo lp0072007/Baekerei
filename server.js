@@ -77,7 +77,7 @@ function getPool(database) {
 }
 
 async function listDatabases() {
-  const pool = await getPool(config.defaultDatabase);
+  const pool = await getPool('');
   const result = await pool
     .request()
     .query("SELECT name FROM sys.databases WHERE database_id > 4 AND state_desc = 'ONLINE' ORDER BY name");
@@ -238,7 +238,7 @@ api.get(
   '/status',
   wrap(async (req, res) => {
     const started = Date.now();
-    const pool = await getPool(config.defaultDatabase);
+    const pool = await getPool('');
     const r = await pool
       .request()
       .query("SELECT @@SERVERNAME AS serverName, CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(128)) AS version, CAST(SERVERPROPERTY('Edition') AS nvarchar(128)) AS edition, SUSER_SNAME() AS login");

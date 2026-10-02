@@ -24,6 +24,12 @@ npm start
 
 Open <http://localhost:3000>.
 
+If the connection fails, run the connection check. It tests login and database step by step and explains the error:
+
+```bash
+npm run check-db
+```
+
 ## SQL connection settings (`.env`)
 
 | Variable | Meaning | Example |
