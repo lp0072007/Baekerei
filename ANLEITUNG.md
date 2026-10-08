@@ -1,6 +1,7 @@
 # Datenbankbrowser – Anleitung zum Einrichten
 
 Diese Anleitung führt dich Schritt für Schritt vom ZIP bis zur laufenden App.
+Du brauchst dafür: die **ZIP**, die **`.env`** deines Projektpartners und die **Datenbank** (`.bak` oder `.sql`).
 Rechne mit etwa 20–30 Minuten. Alle Befehle werden in **PowerShell** im Projektordner eingegeben
 (im Explorer in den Ordner gehen → in die Adressleiste `powershell` tippen → Enter).
 
@@ -44,12 +45,174 @@ Danach muss links unter *Datenbanken* `Baekerei` stehen.
 
 ---
 
-## Schritt 3 – Die Einstellungsdatei `.env` anlegen (ausführlich)
+## Schritt 3 – Die mitgeschickte `.env` einsetzen
+
+Du hast von deinem Projektpartner seine Einstellungsdatei **`.env`** bekommen (evtl. als `env.txt`).
+Darin ist schon fast alles fertig eingestellt – du musst nur prüfen, ob die Verbindung zu **deinem** SQL Server passt.
+
+> Die Datei enthält Passwörter. Bitte nicht weiterschicken, nicht in Gruppen posten und nicht ins GitHub-Repository hochladen.
+
+### 3.1 Datei in den Projektordner legen
+
+Die Datei gehört in denselben Ordner wie `package.json` und `server.js`.
+
+Hast du sie als **`env.txt`** (oder ähnlich) bekommen, dort umbenennen:
+```powershell
+Rename-Item env.txt .env
+```
+
+Prüfen, ob sie richtig heißt:
+```powershell
+dir -Force
+```
+In der Liste muss **`.env`** stehen – nicht `.env.txt` und nicht `env.txt`.
+
+> Liegt neben der `.env` auch eine `.env.example`: Die ist nur die leere Vorlage und wird nicht verwendet. Einfach liegen lassen.
+
+### 3.2 Das bleibt unverändert
+
+Diese Zeilen **nicht anfassen** – sie funktionieren bei dir genauso:
+
+| Zeile | Bedeutung |
+|---|---|
+| `SESSION_SECRET=…` | Geheimer Schlüssel für das Login-Cookie |
+| `APP_USERS=…` | Die Logins für die Webseite (gleiche Benutzer und Passwörter wie bei deinem Partner) |
+| `ALLOWED_STATEMENTS=…` | Was man in der App darf (ansehen, anlegen, bearbeiten …) |
+| `DB_DEFAULT_DATABASE=Baekerei` | Passt, wenn du die Datenbank in Schritt 2 als `Baekerei` eingespielt hast |
+| alles andere (`PORT`, `HOST`, `HTTPS`, `AUDIT_LOG`, …) | Standardwerte |
+
+### 3.3 Das musst du prüfen: die Verbindung zu deinem SQL Server
+
+Die `.env` ist auf den Laptop deines Partners eingestellt. Ob sie bei dir passt, verrät ein Test:
+
+```powershell
+npm run check-db
+```
+
+**Endet die Ausgabe mit „Alles OK“** → fertig, weiter mit Schritt 4 bzw. 5.
+
+**Kommt ein Fehler**, die Datei öffnen und die SQL-Zeilen anpassen:
+```powershell
+notepad .env
+```
+
+Diese Zeilen sind betroffen:
+```env
+DB_SERVER=localhost
+DB_PORT=1433
+DB_INSTANCE=
+DB_USER=sa
+DB_PASSWORD='…'
+```
+
+**a) Instanzname (`DB_INSTANCE`)** – herausfinden, wie dein SQL Server heißt:
+```powershell
+Get-Service *SQL* | Format-Table Name, Status, DisplayName
+```
+
+| Du siehst (Status *Running*) | In `.env` eintragen |
+|---|---|
+| `MSSQLSERVER` | `DB_INSTANCE=` **leer lassen** und `DB_PORT=1433` |
+| `MSSQL$SQLEXPRESS` | `DB_INSTANCE=SQLEXPRESS` |
+| `MSSQL$IRGENDWAS` | `DB_INSTANCE=IRGENDWAS` |
+
+Laufen mehrere: die nehmen, in der `Baekerei` liegt. In SSMS prüfen mit
+`SELECT SERVERPROPERTY('InstanceName');` (`NULL` = Standard-Instanz `MSSQLSERVER`).
+
+**b) Benutzer und Passwort (`DB_USER` / `DB_PASSWORD`)** – in der Datei steht das `sa`-Passwort
+**vom SQL Server deines Partners**. Auf deinem eigenen SQL Server gilt dein eigenes Passwort.
+Trag hier ein, womit du dich in SSMS bei **SQL Server-Authentifizierung** anmeldest:
+```env
+DB_USER=sa
+DB_PASSWORD='dein-eigenes-sa-Passwort'
+```
+Die einfachen Anführungszeichen `' '` bitte stehen lassen.
+
+> Du meldest dich in SSMS nur mit **Windows-Authentifizierung** an und kennst kein `sa`-Passwort?
+> In SSMS (mit Windows-Anmeldung verbunden) als neue Abfrage ausführen:
+> ```sql
+> ALTER LOGIN sa WITH PASSWORD = 'Dein-Neues-Passwort-1!';
+> ALTER LOGIN sa ENABLE;
+> ```
+> und in Schritt 4 die gemischte Anmeldung einschalten.
+
+Speichern (Strg + S), dann erneut `npm run check-db`, bis **„Alles OK“** erscheint.
+
+### 3.4 Falls diese Zeilen in der Datei stehen
+
+| Zeile | Bei dir einstellen |
+|---|---|
+| `COOKIE_SECURE=true` | auf `COOKIE_SECURE=false` ändern – sonst klappt die Anmeldung über `http://localhost:3000` nicht |
+| `TRUST_PROXY=loopback` | auf `TRUST_PROXY=` (leer) ändern – war nur für einen Tunnel gedacht |
+| `HOST=0.0.0.0` | auf `HOST=127.0.0.1` ändern, außer du willst die App bewusst im Netzwerk freigeben |
+| `HTTPS=true` | auf `HTTPS=false` ändern – das Zertifikat ist nicht mitgeschickt |
+
+### 3.5 Bearbeiten-Knopf fehlt?
+
+Steht in der `.env` nur `ALLOWED_STATEMENTS=SELECT,INSERT`, kann man Datensätze ansehen und anlegen,
+aber nicht bearbeiten. Zum Freischalten:
+```env
+ALLOWED_STATEMENTS=SELECT,INSERT,UPDATE
+```
+(mit `,DELETE` dahinter auch Löschen). Danach App neu starten.
+
+---
+
+## Schritt 4 – SQL Server für die App erreichbar machen
+
+Die App verbindet sich über das Netzwerkprotokoll **TCP/IP** – das ist bei SQL Server oft ausgeschaltet.
+
+1. **Win + R** → `SQLServerManager16.msc` (bei SQL Server 2025: `…17`, 2019: `…15`) → Enter.
+2. **SQL Server-Netzwerkkonfiguration → Protokolle für \<deine Instanz\>** → Rechtsklick auf **TCP/IP** → **Aktivieren**.
+3. Bei Standard-Instanz zusätzlich: Doppelklick auf TCP/IP → Reiter **IP-Adressen** → ganz unten **IPAll**:
+   *Dynamische TCP-Ports* leer, *TCP-Port* `1433` → OK.
+4. **SQL Server-Dienste** → Rechtsklick auf **SQL Server (\<Instanz\>)** → **Neu starten**.
+5. Bei benannter Instanz muss der Dienst **SQL Server-Browser** laufen (Rechtsklick → Starten, Startmodus *Automatisch*).
+
+Außerdem muss die **gemischte Anmeldung** an sein: in SSMS Rechtsklick auf den Server → **Eigenschaften →
+Sicherheit** → **SQL Server- und Windows-Authentifizierungsmodus** → OK → Dienst neu starten.
+
+---
+
+## Schritt 5 – Verbindung testen und starten
+
+```powershell
+npm run check-db
+```
+Endet die Ausgabe mit **„Alles OK“**, starten:
+```powershell
+npm start
+```
+Im Browser **http://localhost:3000** öffnen und mit einem Benutzer aus `APP_USERS` anmelden.
+
+Beenden: im PowerShell-Fenster **Strg + C**.
+
+---
+
+## Hilfe bei Fehlermeldungen
+
+| Meldung | Ursache und Lösung |
+|---|---|
+| `npm` wird nicht erkannt | Node.js fehlt oder PowerShell nicht neu geöffnet → Schritt 0 |
+| `SESSION_SECRET fehlt …` | Die `.env` wurde nicht gefunden (Name/Ort prüfen, Schritt 3.1) – oder Anhang A.2 |
+| `Could not connect (sequence)` | TCP/IP aus oder falscher Port → Schritt 4; Test: `Test-NetConnection localhost -Port 1433` |
+| `Port for XYZ not found` | Instanzname falsch, oder `DB_INSTANCE=MSSQLSERVER` statt leer → Schritt 3.3 a |
+| `Login failed for user …` | Meist: noch das `sa`-Passwort vom Partner in der `.env` → Schritt 3.3 b. Sonst Login deaktiviert, nur Windows-Anmeldung erlaubt (Schritt 4) oder Datenbankname falsch |
+| `Die Datenbank … gibt es nicht` | `DB_DEFAULT_DATABASE` exakt wie in SSMS schreiben |
+| Anmeldeseite: *zu viele Fehlversuche* | 15 Minuten warten oder App neu starten |
+| Kein „Bearbeiten“-Knopf | `UPDATE` fehlt in `ALLOWED_STATEMENTS`, oder Tabelle hat keinen Primärschlüssel |
+| `EADDRINUSE` beim Start | App läuft schon in einem anderen Fenster → dort Strg + C |
+
+Mehr Details zu allen Einstellungen und Sicherheitsfunktionen stehen in der `README.md`.
+
+---
+
+## Anhang A – `.env` komplett selbst anlegen (nur falls keine `.env` mitgeschickt wurde)
 
 Die App liest alle Einstellungen aus einer Datei namens **`.env`** im Projektordner.
 Diese Datei ist absichtlich **nicht** im ZIP, weil darin Passwörter stehen – jeder legt seine eigene an.
 
-### 3.1 Datei aus der Vorlage erstellen
+### A.1 Datei aus der Vorlage erstellen
 
 ```powershell
 copy .env.example .env
@@ -62,7 +225,7 @@ Prüfen mit `dir -Force`; dort muss `.env` ohne `.txt` stehen.
 In der Datei gilt: eine Einstellung pro Zeile, `NAME=Wert`, **keine Leerzeichen** um das `=`.
 Zeilen mit `#` am Anfang sind nur Kommentare.
 
-### 3.2 `SESSION_SECRET` – Pflicht
+### A.2 `SESSION_SECRET` – Pflicht
 
 Ein zufälliger Schlüssel, mit dem die App das Login-Cookie unterschreibt. **Ohne ihn startet die App nicht.**
 
@@ -82,7 +245,7 @@ Kurzweg, der den Wert automatisch einträgt:
 $s = node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"; (Get-Content .env) -replace '^SESSION_SECRET=.*', "SESSION_SECRET=$s" | Set-Content .env
 ```
 
-### 3.3 `APP_USERS` – wer sich in der App anmelden darf
+### A.3 `APP_USERS` – wer sich in der App anmelden darf
 
 Das sind die Logins **für die Webseite** (nicht für SQL Server).
 
@@ -101,7 +264,7 @@ Für den nächsten Benutzer weitermachen, zum Beenden beim Benutzernamen einfach
 Am Ende wird eine fertige Zeile `APP_USERS=Fabian:scrypt$…,Oli:scrypt$…` ausgegeben – die komplett
 in `.env` kopieren und die alte `APP_USERS`-Zeile damit ersetzen.
 
-### 3.4 Verbindung zum SQL Server
+### A.4 Verbindung zum SQL Server
 
 Zuerst herausfinden, **wie dein SQL Server heißt**. In PowerShell:
 ```powershell
@@ -149,7 +312,7 @@ GRANT INSERT, UPDATE TO dbbrowser;
 ```
 Dann in `.env`: `DB_USER=dbbrowser` und `DB_PASSWORD='Ein-Langes-Passwort-2026!'`.
 
-### 3.5 Was Benutzer in der App dürfen
+### A.5 Was Benutzer in der App dürfen
 
 ```env
 ALLOWED_STATEMENTS=SELECT,INSERT,UPDATE
@@ -164,12 +327,12 @@ ALLOWED_STATEMENTS=SELECT,INSERT,UPDATE
 
 Der SQL-Login braucht dieselben Rechte (z. B. `GRANT DELETE TO dbbrowser;`).
 
-### 3.6 Den Rest einfach so lassen
+### A.6 Den Rest einfach so lassen
 
 `PORT=3000`, `HOST=127.0.0.1`, `HTTPS=false`, `AUDIT_LOG=logs/audit.log` usw. passen für den normalen Betrieb.
 `HOST=127.0.0.1` heißt: Die App ist nur am eigenen Laptop erreichbar – das ist gewollt.
 
-### 3.7 Fertige `.env` – Beispiel
+### A.7 Fertige `.env` – Beispiel
 
 ```env
 PORT=3000
@@ -202,52 +365,3 @@ QUERY_TIMEOUT_MS=30000
 ```
 
 Speichern nicht vergessen (Strg + S im Editor).
-
----
-
-## Schritt 4 – SQL Server für die App erreichbar machen
-
-Die App verbindet sich über das Netzwerkprotokoll **TCP/IP** – das ist bei SQL Server oft ausgeschaltet.
-
-1. **Win + R** → `SQLServerManager16.msc` (bei SQL Server 2025: `…17`, 2019: `…15`) → Enter.
-2. **SQL Server-Netzwerkkonfiguration → Protokolle für \<deine Instanz\>** → Rechtsklick auf **TCP/IP** → **Aktivieren**.
-3. Bei Standard-Instanz zusätzlich: Doppelklick auf TCP/IP → Reiter **IP-Adressen** → ganz unten **IPAll**:
-   *Dynamische TCP-Ports* leer, *TCP-Port* `1433` → OK.
-4. **SQL Server-Dienste** → Rechtsklick auf **SQL Server (\<Instanz\>)** → **Neu starten**.
-5. Bei benannter Instanz muss der Dienst **SQL Server-Browser** laufen (Rechtsklick → Starten, Startmodus *Automatisch*).
-
-Außerdem muss die **gemischte Anmeldung** an sein: in SSMS Rechtsklick auf den Server → **Eigenschaften →
-Sicherheit** → **SQL Server- und Windows-Authentifizierungsmodus** → OK → Dienst neu starten.
-
----
-
-## Schritt 5 – Verbindung testen und starten
-
-```powershell
-npm run check-db
-```
-Endet die Ausgabe mit **„Alles OK“**, starten:
-```powershell
-npm start
-```
-Im Browser **http://localhost:3000** öffnen und mit einem Benutzer aus `APP_USERS` anmelden.
-
-Beenden: im PowerShell-Fenster **Strg + C**.
-
----
-
-## Hilfe bei Fehlermeldungen
-
-| Meldung | Ursache und Lösung |
-|---|---|
-| `npm` wird nicht erkannt | Node.js fehlt oder PowerShell nicht neu geöffnet → Schritt 0 |
-| `SESSION_SECRET fehlt …` | Schritt 3.2 – Wert erzeugen und eintragen |
-| `Could not connect (sequence)` | TCP/IP aus oder falscher Port → Schritt 4; Test: `Test-NetConnection localhost -Port 1433` |
-| `Port for XYZ not found` | Instanzname falsch, oder `DB_INSTANCE=MSSQLSERVER` statt leer → Schritt 3.4 |
-| `Login failed for user …` | Passwort falsch, Login deaktiviert, nur Windows-Anmeldung erlaubt (Schritt 4 unten) **oder** Datenbankname falsch → `npm run check-db` zeigt, was genau |
-| `Die Datenbank … gibt es nicht` | `DB_DEFAULT_DATABASE` exakt wie in SSMS schreiben |
-| Anmeldeseite: *zu viele Fehlversuche* | 15 Minuten warten oder App neu starten |
-| Kein „Bearbeiten“-Knopf | `UPDATE` fehlt in `ALLOWED_STATEMENTS`, oder Tabelle hat keinen Primärschlüssel |
-| `EADDRINUSE` beim Start | App läuft schon in einem anderen Fenster → dort Strg + C |
-
-Mehr Details zu allen Einstellungen und Sicherheitsfunktionen stehen in der `README.md`.
