@@ -9,8 +9,11 @@
   var eur = new Intl.NumberFormat('de-AT', { style: 'currency', currency: 'EUR' });
   var WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
   var WEEKDAYS_LONG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
-  var CAR_NOTE = 'Unser Lieferauto steht im Zeitfenster vor der Schule. Bitte zum Auto kommen und dort bar bezahlen.';
-  function carNote() { return h('div', { class: 'msg info' }, icon('truck', 'icon-sm'), h('span', { text: CAR_NOTE })); }
+  var CAR_NOTE = 'Unser Lieferauto steht im Zeitfenster vor der Schule. Bitte zum Auto kommen und die Bestellung dort abholen.';
+  function carNote(zahlung) {
+    var text = CAR_NOTE + (zahlung === 'bar' ? ' Bezahlt wird bar beim Auto.' : zahlung === 'karte' ? ' Bezahlt ist schon per Karte.' : '');
+    return h('div', { class: 'msg info' }, icon('truck', 'icon-sm'), h('span', { text: text }));
+  }
 
   function h(tag, props) {
     var node = document.createElement(tag);
@@ -113,7 +116,7 @@
     filter: 'Alle',
     cart: new Map(Object.entries(load('cart') || {}).map(function (e) { return [Number(e[0]), e[1]]; })),
     step: 'cart',
-    order: load('order') || { lieferortId: null, datum: null, fenster: 'fix', beginn: null, dauer: 20, abholzeit: null, customer: {} },
+    order: load('order') || { lieferortId: null, datum: null, fenster: 'fix', beginn: null, dauer: 20, abholzeit: null, zahlung: 'bar', customer: {} },
     taken: {},
     done: null,
   };
@@ -515,13 +518,24 @@
       .concat(c.telefon ? [['Telefon', c.telefon]] : [])
       .forEach(function (p) { dl.appendChild(h('dt', { text: p[0] })); dl.appendChild(h('dd', { text: p[1] })); });
     body.appendChild(h('div', { class: 'review' }, dl));
-    if (l.art === 'Lieferung') body.appendChild(carNote());
+    if (l.art === 'Lieferung') body.appendChild(carNote(o.zahlung));
     state.cart.forEach(function (q, id) {
       var p = productById(id); if (!p) return;
       var a = art(p);
       body.appendChild(h('div', { class: 'line' }, h('div', { class: 'thumb', style: 'background:' + a.bg }, a.svg),
         h('div', {}, h('strong', { text: q + ' × ' + p.name })), h('span', { text: eur.format(q * p.price) })));
     });
+
+    // Zahlungsart: Karte ist im Übungsprojekt nur angedeutet, die Felder sind gesperrt
+    if (o.zahlung !== 'karte') o.zahlung = 'bar';
+    var pickPay = function (z) { return function () { o.zahlung = z; saveOrder(); renderPanel(); }; };
+    var pay = h('div', { class: 'options two', role: 'radiogroup', 'aria-label': 'Zahlungsart' },
+      option('zahlung', o.zahlung === 'bar', pickPay('bar'), 'cash', 'Bar', l.art === 'Lieferung' ? 'Beim Lieferauto' : 'Bei der Abholung'),
+      option('zahlung', o.zahlung === 'karte', pickPay('karte'), 'card', 'Karte', 'Online, nur Demo'));
+    var payGroup = h('div', { class: 'group pay' }, h('h3', { text: 'Bezahlung' }), pay);
+    if (o.zahlung === 'karte') payGroup.appendChild(cardDemo());
+    body.appendChild(payGroup);
+
     var err = h('div', { class: 'msg err', hidden: true }, icon('alert', 'icon-sm'), h('span'));
     body.appendChild(err);
 
@@ -529,7 +543,10 @@
     cb.checked = !!o.verbindlich;
     var send = h('button', { class: 'btn btn-primary btn-block', type: 'button', disabled: !o.verbindlich }, icon('check', 'icon-sm'), 'Verbindlich bestellen · ' + eur.format(itemsTotal() + surcharge()));
     cb.addEventListener('change', function () { o.verbindlich = cb.checked; send.disabled = !cb.checked; });
-    var confirm = h('label', { class: 'confirm', for: 'binding' }, cb, h('span', { text: l.art === 'Lieferung' ? 'Ich bestelle verbindlich, hole die Bestellung am Lieferauto vor der Schule ab und bezahle dort bar.' : 'Ich bestelle verbindlich und bezahle bei der Abholung bar.' }));
+    var confirmText = o.zahlung === 'karte'
+      ? (l.art === 'Lieferung' ? 'Ich bestelle verbindlich, zahle per Karte und hole die Bestellung am Lieferauto vor der Schule ab.' : 'Ich bestelle verbindlich, zahle per Karte und hole die Bestellung in der Bäckerei ab.')
+      : (l.art === 'Lieferung' ? 'Ich bestelle verbindlich, hole die Bestellung am Lieferauto vor der Schule ab und bezahle dort bar.' : 'Ich bestelle verbindlich und bezahle bei der Abholung bar.');
+    var confirm = h('label', { class: 'confirm', for: 'binding' }, cb, h('span', { text: confirmText }));
 
     send.addEventListener('click', function () {
       send.disabled = true;
@@ -544,11 +561,12 @@
         ende: o.fenster === 'eigen' ? fromMin(toMin(o.beginn) + o.dauer) : null,
         abholzeit: l.art === 'Abholung' ? o.abholzeit : null,
         customer: { vorname: c.vorname, nachname: c.nachname, email: c.email, telefon: c.telefon },
+        zahlung: o.zahlung,
         verbindlich: true,
       }).then(function (res) {
         state.done = res;
         state.cart.clear(); saveCart();
-        o.verbindlich = false; o.beginn = null; o.abholzeit = null;
+        o.verbindlich = false; o.beginn = null; o.abholzeit = null; o.zahlung = 'bar';
         state.taken = {};
         saveOrder();
         state.step = 'done';
@@ -564,18 +582,35 @@
     summary(foot, h('div', {}, confirm, h('div', { style: 'height:12px' }), send));
   }
 
+  // Nur Ansicht: keine Eingabe möglich, nichts wird gespeichert oder gesendet
+  function cardDemo() {
+    var field = function (label, ph, wide) {
+      return h('div', { class: 'field' + (wide ? ' wide' : '') }, h('label', { text: label }),
+        h('input', { type: 'text', placeholder: ph, disabled: true, readOnly: true, tabIndex: -1, autocomplete: 'off', 'aria-disabled': 'true' }));
+    };
+    return h('div', { class: 'card-demo' },
+      h('div', { class: 'card-demo-head' }, icon('card', 'icon-sm'), h('strong', { text: 'Kartendaten' }), h('span', { class: 'demo-tag', text: 'Demo' })),
+      h('div', { class: 'form-grid' },
+        field('Karteninhaber', 'Vorname Nachname', true),
+        field('Kartennummer', '•••• •••• •••• ••••', true),
+        field('Gültig bis', 'MM/JJ'),
+        field('Prüfnummer', '•••')),
+      h('div', { class: 'msg info' }, icon('lock', 'icon-sm'),
+        h('span', { text: 'Übungsprojekt: Kartenzahlung nur angedeutet. Eingabe gesperrt, es wird nichts abgebucht.' })));
+  }
+
   // ---------- Done
   function stepDone(body, foot) {
     var d = state.done;
     var dl = h('dl');
-    [['Bestellnummer', '#' + d.orderId], ['Wohin', d.location], ['Wann', niceDate(d.datum) + ', ' + d.uhrzeit + ' Uhr'], ['Betrag', eur.format(d.total) + ' (bar bei Übergabe)']]
+    [['Bestellnummer', '#' + d.orderId], ['Wohin', d.location], ['Wann', niceDate(d.datum) + ', ' + d.uhrzeit + ' Uhr'], ['Betrag', eur.format(d.total) + (d.zahlung === 'Bar' ? ' (bar bei Übergabe)' : ' (Karte, Demo)')]]
       .forEach(function (p) { dl.appendChild(h('dt', { text: p[0] })); dl.appendChild(h('dd', { text: p[1] })); });
     body.appendChild(h('div', { class: 'success' },
       h('div', { class: 'seal' }, icon('check')),
       h('h3', { text: 'Bestellung eingegangen' }),
       h('div', { class: 'order-no', text: 'Nr. ' + d.orderId }),
       h('div', { class: 'review' }, dl, h('ul', {}, d.lines.map(function (x) { return h('li', { text: x.qty + ' × ' + x.name }); }))),
-      d.art === 'Lieferung' ? carNote() : null));
+      d.art === 'Lieferung' ? carNote(d.zahlung === 'Bar' ? 'bar' : 'karte') : null));
     foot.appendChild(h('button', { class: 'btn btn-ghost btn-block', type: 'button', text: 'Weiter einkaufen', onclick: closePanel }));
   }
 

@@ -109,6 +109,7 @@ EXEC #AddColumn 'dbo.Bestellung', 'Lieferdatum', 'Lieferdatum date NULL';
 EXEC #AddColumn 'dbo.Bestellung', 'Abholzeit', 'Abholzeit time(0) NULL';
 EXEC #AddColumn 'dbo.Bestellung', 'Zeitfensteraufpreis', 'Zeitfensteraufpreis decimal(8,2) NULL';
 EXEC #AddColumn 'dbo.Bestellung', 'Gesamtbetrag', 'Gesamtbetrag decimal(10,2) NULL';
+EXEC #AddColumn 'dbo.Bestellung', 'Zahlungsart', 'Zahlungsart nvarchar(20) NULL';
 EXEC #AddColumn 'dbo.Bestellung', 'Bemerkung', 'Bemerkung nvarchar(200) NULL';
 
 EXEC #AddColumn 'dbo.Bestellposition', 'Anzahl,Menge,Stueck,Stück,Stueckzahl,Stückzahl', 'Anzahl int NULL';
@@ -254,6 +255,7 @@ SELECT b.' + QUOTENAME(@bPK) + N' AS Nr,
           FROM dbo.Bestellposition bp JOIN dbo.Produkt p ON p.' + QUOTENAME(@pPK) + N' = bp.' + QUOTENAME(@posP) + N'
          WHERE bp.' + QUOTENAME(@posB) + N' = b.' + QUOTENAME(@bPK) + N') AS Positionen,
        b.Gesamtbetrag,
+       b.Zahlungsart,
        b.Status,
        b.' + QUOTENAME(@dateCol) + N' AS BestelltAm
 FROM dbo.Bestellung b
