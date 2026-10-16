@@ -456,7 +456,7 @@ function serialize(value) {
 }
 
 registerCrud(api, { getPool, resolveDatabase, audit, config, wrap });
-registerShop(app, { getPool, config, audit, sameOrigin });
+registerShop(app, { getPool, config, audit, sameOrigin, api });
 
 app.use('/api', api);
 

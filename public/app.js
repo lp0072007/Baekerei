@@ -287,6 +287,7 @@
   function apps() {
     return [
       { label: 'Startseite', hint: 'App', icon: 'home', hash: '#/' },
+      { label: 'Aufträge', hint: 'App', icon: 'orders', hash: '#/auftraege' },
       { label: 'SQL-Konsole', hint: 'App', icon: 'code', hash: '#/sql' },
     ].concat(state.tables.map(function (t) {
       return { label: tableKey(t), hint: t.view ? 'Ansicht' : (t.rows !== null ? nf.format(t.rows) + ' Datensätze' : 'Tabelle'), icon: t.view ? 'view' : 'table', hash: tableHash(t) };
@@ -375,6 +376,7 @@
     var m;
     if (!state.loaded) return renderLoading();
     if (hash === '#/sql') return renderConsole();
+    if (hash === '#/auftraege') return renderOrders();
     if ((m = /^#\/t\/([^/]+)\/([^/]+)$/.exec(hash))) return renderTable(decodeURIComponent(m[1]), decodeURIComponent(m[2]));
     return renderHome();
   }
@@ -442,6 +444,9 @@
     p.appendChild(h('section', { class: 'tile-section' },
       h('h2', { text: 'Werkzeuge' }),
       h('div', { class: 'tiles' },
+        h('a', { class: 'tile action', href: '#/auftraege' },
+          h('div', {}, h('div', { class: 'tile-title', text: 'Aufträge' }), h('div', { class: 'tile-sub', text: 'Shop-Bestellungen abschließen' })),
+          h('div', { class: 'tile-foot' }, h('div', { class: 'tile-kpi' }, h('small', { text: 'offen · abgeschlossen' })), icon('orders', 'icon-lg'))),
         h('a', { class: 'tile action', href: '#/sql' },
           h('div', {}, h('div', { class: 'tile-title', text: 'SQL-Konsole' }), h('div', { class: 'tile-sub', text: 'Eigene Abfragen ausführen' })),
           h('div', { class: 'tile-foot' }, h('div', { class: 'tile-kpi' }, h('small', { text: state.me.allowedStatements.join(' · ') })), icon('code', 'icon-lg'))))));
@@ -866,6 +871,74 @@
   // =========================================================================
   // SQL console
   // =========================================================================
+
+  // =========================================================================
+  // Aufträge: Shop-Bestellungen abschließen
+  // =========================================================================
+
+  function renderOrders() {
+    var p = page();
+    state.list = null;
+    p.appendChild(crumbs([{ label: 'Startseite', hash: '#/' }, { label: 'Aufträge' }]));
+    var sub = h('div', { class: 'page-sub' });
+    var reload = h('button', { class: 'btn btn-ghost', type: 'button', onclick: function () { loadOrders(); } }, icon('refresh'), 'Aktualisieren');
+    p.appendChild(h('div', { class: 'page-head' },
+      h('div', { class: 'page-title' },
+        h('div', { class: 'title-icon' }, icon('orders', 'icon')),
+        h('div', {}, h('h1', { text: 'Aufträge' }), sub)),
+      h('div', { class: 'page-actions' }, reload)));
+    var body = h('div', { class: 'orders' }, h('div', { class: 'card' }, h('div', { class: 'empty' }, h('span', { text: 'Lade Aufträge …' }))));
+    p.appendChild(body);
+
+    var money = new Intl.NumberFormat('de-AT', { style: 'currency', currency: 'EUR' });
+    var day = function (v) { return v ? fmtDate(String(v).slice(0, 10)) : '–'; };
+
+    function table(rows, done) {
+      if (!rows.length) return h('div', { class: 'empty' }, h('span', { text: done ? 'Noch nichts abgeschlossen.' : 'Keine offenen Aufträge.' }));
+      var cols = ['Nr', 'Termin', 'Ort', 'Kunde', 'Positionen', 'Betrag', 'Zahlung', ''];
+      var t = h('table', { class: 'grid' }, h('thead', {}, h('tr', {}, cols.map(function (c) { return h('th', { class: c === 'Betrag' ? 'num' : '', text: c }); }))));
+      var tb = h('tbody');
+      rows.forEach(function (r) {
+        var btn = h('button', { class: 'btn ' + (done ? 'btn-ghost' : 'btn-emph'), type: 'button' },
+          icon(done ? 'refresh' : 'check', 'icon-sm'), done ? 'Wieder öffnen' : 'Abschließen');
+        btn.addEventListener('click', function () {
+          btn.disabled = true;
+          api('/auftraege/' + encodeURIComponent(r.Nr) + '/status', { method: 'POST', body: { status: done ? 'offen' : 'abgeschlossen' } })
+            .then(function () { toast('Auftrag ' + r.Nr + (done ? ' wieder offen' : ' abgeschlossen')); loadOrders(); })
+            .catch(function (e) { btn.disabled = false; toast(e.message, 'err'); });
+        });
+        tb.appendChild(h('tr', { class: done ? 'done' : '' },
+          h('td', { text: '#' + r.Nr }),
+          h('td', { text: day(r.Lieferdatum) + ', ' + (r.Uhrzeit || '–') }),
+          h('td', {}, h('div', { text: r.Ort || '–' }), h('small', { class: 'muted', text: r.Zeitfenster || '' })),
+          h('td', { text: r.Kunde || '–' }),
+          h('td', { text: r.Positionen || '–' }),
+          h('td', { class: 'num', text: r.Gesamtbetrag !== null && r.Gesamtbetrag !== undefined ? money.format(r.Gesamtbetrag) : '–' }),
+          h('td', { text: r.Zahlungsart || 'Bar' }),
+          h('td', { class: 'actions' }, btn)));
+      });
+      t.appendChild(tb);
+      return h('div', { class: 'table-wrap' }, t);
+    }
+
+    function loadOrders() {
+      reload.disabled = true;
+      api('/auftraege').then(function (d) {
+        var open = d.rows.filter(function (r) { return r.Status !== 'abgeschlossen'; });
+        var done = d.rows.filter(function (r) { return r.Status === 'abgeschlossen'; });
+        clear(sub).appendChild(h('span', { class: 'tag', text: d.db }));
+        sub.appendChild(h('span', { class: 'tag warn', text: open.length + ' offen' }));
+        sub.appendChild(h('span', { class: 'tag ok', text: done.length + ' abgeschlossen' }));
+        clear(body).appendChild(h('div', { class: 'card' },
+          h('div', { class: 'toolbar' }, h('span', { class: 'title', text: 'Offen' }), h('span', { class: 'count', text: String(open.length) })), table(open, false)));
+        body.appendChild(h('div', { class: 'card done-card' },
+          h('div', { class: 'toolbar' }, h('span', { class: 'title', text: 'Abgeschlossen' }), h('span', { class: 'count', text: String(done.length) })), table(done, true)));
+      }).catch(function (e) {
+        clear(body).appendChild(h('div', { class: 'card' }, h('div', { class: 'empty' }, icon('alert', 'icon'), h('strong', { text: 'Aufträge konnten nicht geladen werden' }), h('span', { text: e.message }))));
+      }).then(function () { reload.disabled = false; });
+    }
+    loadOrders();
+  }
 
   function renderConsole() {
     var p = page();

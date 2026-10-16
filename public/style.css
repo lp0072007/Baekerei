@@ -507,3 +507,10 @@ tr:hover .row-actions, .row-actions:focus-within { opacity: 1; }
   .tile { min-height: 150px; }
   .search-field { width: 100%; }
 }
+
+/* Aufträge */
+.orders { display: grid; gap: 16px; }
+.orders .toolbar .count { font-size: 12px; font-weight: 700; color: var(--ink-3); }
+.orders td small { display: block; font-size: 12px; }
+.orders td.actions { text-align: right; white-space: nowrap; }
+.orders tr.done td { color: var(--ink-3); }
