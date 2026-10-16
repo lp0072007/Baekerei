@@ -256,3 +256,27 @@ a { color: inherit; }
 @media (max-width: 760px) { .account-label { display: none; } .account-btn { padding: 0 12px; margin-left: auto; } .account-btn:not([hidden]) + .cart-btn { margin-left: 0; } }
 @media (max-width: 420px) { .logo small { display: none; } }
 .pay-hint { margin: 12px 0 0; }
+
+/* So funktioniert's */
+.how { padding: 8px clamp(16px, 4vw, 48px) 0; max-width: 1240px; margin: 0 auto; }
+.how-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; counter-reset: none; }
+.how-steps li { display: flex; gap: 12px; align-items: flex-start; padding: 16px; border-radius: 18px; background: linear-gradient(160deg, var(--honey-soft), #fff 70%); border: 1px solid var(--line); }
+.how-num { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--crust); color: #fff; font-weight: 800; font-family: var(--serif); }
+.how-steps strong { display: block; font-size: 15.5px; color: var(--crust-2); }
+.how-steps span { font-size: 13.5px; color: var(--ink-2); }
+/* Suche und Kategorie */
+.catalog-tools { display: flex; gap: 12px; align-items: center; margin: -6px 0 22px; flex-wrap: wrap; }
+.search-box { flex: 1 1 280px; display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 16px; border-radius: 999px; background: #fff; border: 1.5px solid var(--line); color: var(--ink-3); }
+.search-box:focus-within { border-color: var(--crust); box-shadow: 0 0 0 4px var(--honey-soft); }
+.search-box input { flex: 1; border: none; outline: none; background: none; font: inherit; color: var(--ink); min-width: 0; }
+.cat-select { display: none; align-items: center; gap: 8px; font-weight: 700; color: var(--ink-2); font-size: 14px; }
+.cat-select select { height: 46px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--line); background: #fff; font: inherit; color: var(--ink); }
+/* Beliebt */
+.pimg { position: relative; }
+.badge-hot { position: absolute; top: 12px; left: 12px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: var(--crust); color: #fff; font-size: 12.5px; font-weight: 800; box-shadow: 0 4px 12px rgba(91,44,19,.25); }
+.badge-hot .icon-sm { color: var(--honey); }
+.pcard.hot { box-shadow: 0 0 0 2px var(--honey), var(--shadow); }
+@media (max-width: 960px) { .how-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .chips { display: none; } .cat-select { display: flex; } .how-steps { grid-template-columns: 1fr; } }
+.pimg .badge-hot svg { width: 14px; height: 14px; }
+.how-steps .how-num { color: #fff; font-size: 16px; }

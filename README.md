@@ -46,6 +46,10 @@ npm run setup-shop
 
 Runs `sql/setup-shop.sql` against `DB_DEFAULT_DATABASE`: creates missing tables, adds missing columns (existing data is kept, existing names like `Bezeichnung` or `Menge` are reused), adds the tables `Lieferort` and `Zeitfenster`, the shop products, the columns `Zahlungsart`, `Benutzername` and `PasswortHash` (scrypt hash) and the view `vShopBestellungen`. Admins close orders on the **Aufträge** page. Safe to run more than once. With a limited SQL login, also grant `INSERT` on `Kunde`, `Bestellung`, `Bestellposition` and `Zeitfenster`.
 
+### Dashboard and demo data
+
+The admin area has a **Dashboard** (revenue per day, KPIs, top products, revenue per delivery location, payment split) and an **Aufträge** page. `npm run demo-daten` adds about 80 marked sample orders for the last 14 days so the charts have data; `npm run demo-daten -- --weg` removes them again.
+
 ## Setup checklist (secure)
 
 1. `npm run secret` and put the output into `SESSION_SECRET` (the app refuses to start without it)

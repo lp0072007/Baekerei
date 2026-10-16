@@ -25,6 +25,8 @@
     <symbol id="i-card" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></symbol>
     <symbol id="i-cash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v.01M18 14.5v.01"/></symbol>
     <symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
   </svg>
 
@@ -78,10 +80,23 @@
       <p class="delivery-note">Das Lieferauto steht im Zeitfenster vor der Schule: einfach hinkommen und abholen. Gäste zahlen vorab per Karte, mit Kundenkonto auch bar beim Auto. Andere Pause? Eigenes Zeitfenster zwischen 8:00 und 17:00 buchen, <strong>2 € pro angefangene 10 Minuten</strong>.</p>
     </section>
 
+    <section class="how" aria-label="So funktioniert's">
+      <ol class="how-steps">
+        <li><span class="how-num">1</span><div><strong>Aussuchen</strong><span>Gebäck, Brot, Belegtes und Getränke in den Warenkorb</span></div></li>
+        <li><span class="how-num">2</span><div><strong>Zeitfenster wählen</strong><span>Pause an deiner Schule oder Abholung in der Bäckerei</span></div></li>
+        <li><span class="how-num">3</span><div><strong>Verbindlich bestellen</strong><span>Als Gast mit Karte, mit Kundenkonto auch bar</span></div></li>
+        <li><span class="how-num">4</span><div><strong>Am Auto abholen</strong><span>Das Lieferauto steht im Zeitfenster vor der Schule</span></div></li>
+      </ol>
+    </section>
+
     <section class="catalog" id="sortiment">
       <div class="section-head">
         <h2>Unser Sortiment</h2>
         <div class="chips" id="categoryChips" role="tablist" aria-label="Kategorien"></div>
+      </div>
+      <div class="catalog-tools">
+        <label class="search-box"><svg class="icon-sm"><use href="#i-search"/></svg><input id="productSearch" type="search" placeholder="Produkt suchen …" autocomplete="off" aria-label="Produkt suchen"></label>
+        <label class="cat-select"><span>Kategorie</span><select id="categorySelect" aria-label="Kategorie"></select></label>
       </div>
       <div class="products" id="products">
         <div class="loading">Sortiment wird geladen …</div>

@@ -287,6 +287,7 @@
   function apps() {
     return [
       { label: 'Startseite', hint: 'App', icon: 'home', hash: '#/' },
+      { label: 'Dashboard', hint: 'App', icon: 'chart', hash: '#/dashboard' },
       { label: 'Aufträge', hint: 'App', icon: 'orders', hash: '#/auftraege' },
       { label: 'SQL-Konsole', hint: 'App', icon: 'code', hash: '#/sql' },
     ].concat(state.tables.map(function (t) {
@@ -377,6 +378,7 @@
     if (!state.loaded) return renderLoading();
     if (hash === '#/sql') return renderConsole();
     if (hash === '#/auftraege') return renderOrders();
+    if (hash === '#/dashboard') return renderDashboard();
     if ((m = /^#\/t\/([^/]+)\/([^/]+)$/.exec(hash))) return renderTable(decodeURIComponent(m[1]), decodeURIComponent(m[2]));
     return renderHome();
   }
@@ -444,6 +446,9 @@
     p.appendChild(h('section', { class: 'tile-section' },
       h('h2', { text: 'Werkzeuge' }),
       h('div', { class: 'tiles' },
+        h('a', { class: 'tile action', href: '#/dashboard' },
+          h('div', {}, h('div', { class: 'tile-title', text: 'Dashboard' }), h('div', { class: 'tile-sub', text: 'Umsatz und Kennzahlen' })),
+          h('div', { class: 'tile-foot' }, h('div', { class: 'tile-kpi' }, h('small', { text: 'Einnahmen · Top-Produkte' })), icon('chart', 'icon-lg'))),
         h('a', { class: 'tile action', href: '#/auftraege' },
           h('div', {}, h('div', { class: 'tile-title', text: 'Aufträge' }), h('div', { class: 'tile-sub', text: 'Shop-Bestellungen abschließen' })),
           h('div', { class: 'tile-foot' }, h('div', { class: 'tile-kpi' }, h('small', { text: 'offen · abgeschlossen' })), icon('orders', 'icon-lg'))),
@@ -871,6 +876,161 @@
   // =========================================================================
   // SQL console
   // =========================================================================
+
+  // =========================================================================
+  // Dashboard: Einnahmen und Kennzahlen
+  // =========================================================================
+
+  var SVGNS_D = 'http://www.w3.org/2000/svg';
+  function svg(tag, attrs) {
+    var n = document.createElementNS(SVGNS_D, tag);
+    Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); });
+    return n;
+  }
+  var eurFmt = new Intl.NumberFormat('de-AT', { style: 'currency', currency: 'EUR' });
+  var eurShort = new Intl.NumberFormat('de-AT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+  function niceMax(v) {
+    if (v <= 0) return 10;
+    var p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p;
+    return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+  }
+  function dayLabel(iso) { var d = iso.split('-'); return Number(d[2]) + '.' + Number(d[1]) + '.'; }
+
+  // Säulendiagramm Umsatz pro Tag, mit Tooltip beim Darüberfahren
+  function dayChart(holder, data) {
+    var W = Math.max(320, holder.clientWidth), H = 240, m = { t: 16, r: 8, b: 28, l: 56 };
+    var iw = W - m.l - m.r, ih = H - m.t - m.b;
+    var max = niceMax(Math.max.apply(null, data.map(function (d) { return d.umsatz; })));
+    var chart = svg('svg', { width: W, height: H, class: 'chart', role: 'img', 'aria-label': 'Umsatz pro Tag' });
+    for (var i = 0; i <= 4; i++) {
+      var v = max * i / 4, y = m.t + ih - ih * i / 4;
+      chart.appendChild(svg('line', { x1: m.l, x2: W - m.r, y1: y, y2: y, class: i ? 'grid' : 'axis' }));
+      var t = svg('text', { x: m.l - 8, y: y + 4, class: 'tick', 'text-anchor': 'end' }); t.textContent = eurShort.format(v); chart.appendChild(t);
+    }
+    var step = iw / data.length, bw = Math.max(4, Math.min(36, step - 2));
+    var every = Math.ceil(data.length / Math.floor(iw / 44));
+    var tip = h('div', { class: 'chart-tip', hidden: true });
+    data.forEach(function (d, i) {
+      var x = m.l + i * step + (step - bw) / 2, bh = max ? ih * d.umsatz / max : 0;
+      if (bh > 0) {
+        var r = Math.min(4, bw / 2, bh);
+        var top = m.t + ih - bh;
+        chart.appendChild(svg('path', { class: 'bar', d: 'M' + x + ',' + (m.t + ih) + 'V' + (top + r) + 'Q' + x + ',' + top + ' ' + (x + r) + ',' + top + 'H' + (x + bw - r) + 'Q' + (x + bw) + ',' + top + ' ' + (x + bw) + ',' + (top + r) + 'V' + (m.t + ih) + 'Z' }));
+      }
+      if (i % every === 0 || i === data.length - 1) {
+        var lt = svg('text', { x: x + bw / 2, y: H - 8, class: 'tick', 'text-anchor': 'middle' }); lt.textContent = dayLabel(d.tag); chart.appendChild(lt);
+      }
+      var hit = svg('rect', { x: m.l + i * step, y: m.t, width: step, height: ih, class: 'hit' });
+      hit.addEventListener('mouseenter', function () {
+        tip.hidden = false;
+        clear(tip).appendChild(h('strong', { text: dayLabel(d.tag) }));
+        tip.appendChild(h('span', { text: eurFmt.format(d.umsatz) + ' · ' + d.bestellungen + (d.bestellungen === 1 ? ' Bestellung' : ' Bestellungen') }));
+        var left = Math.min(W - 170, Math.max(0, x + bw / 2 - 80));
+        tip.style.left = left + 'px';
+        tip.style.top = Math.max(0, m.t + ih - bh - 54) + 'px';
+        hit.classList.add('on');
+      });
+      hit.addEventListener('mouseleave', function () { tip.hidden = true; hit.classList.remove('on'); });
+      chart.appendChild(hit);
+    });
+    clear(holder).appendChild(chart);
+    holder.appendChild(tip);
+  }
+
+  // Waagrechte Balken mit Beschriftung links und Wert rechts
+  function hbars(rows, label, value, fmt) {
+    var max = Math.max.apply(null, rows.map(value).concat([0])) || 1;
+    if (!rows.length) return h('div', { class: 'empty small' }, h('span', { text: 'Noch keine Daten.' }));
+    return h('div', { class: 'hbars' }, rows.map(function (r) {
+      var fill = h('span', { class: 'hbar-fill' });
+      fill.style.width = Math.max(2, 100 * value(r) / max) + '%';
+      return h('div', { class: 'hbar', title: label(r) + ': ' + fmt(r) },
+        h('span', { class: 'hbar-label', text: label(r) }),
+        h('span', { class: 'hbar-track' }, fill),
+        h('span', { class: 'hbar-value', text: fmt(r) }));
+    }));
+  }
+
+  function renderDashboard() {
+    var p = page();
+    state.list = null;
+    var days = Number(load('dashDays')) || 14;
+    p.appendChild(crumbs([{ label: 'Startseite', hash: '#/' }, { label: 'Dashboard' }]));
+    var sub = h('div', { class: 'page-sub' });
+    var range = h('div', { class: 'seg', role: 'group', 'aria-label': 'Zeitraum' });
+    [7, 14, 30, 90].forEach(function (d) {
+      var b = h('button', { type: 'button', class: d === days ? 'on' : '', text: d + ' Tage' });
+      b.addEventListener('click', function () { days = d; store('dashDays', String(d)); Array.prototype.forEach.call(range.children, function (x) { x.classList.toggle('on', x === b); }); loadDash(); });
+      range.appendChild(b);
+    });
+    var reload = h('button', { class: 'btn btn-ghost', type: 'button', onclick: function () { loadDash(); } }, icon('refresh'), 'Aktualisieren');
+    p.appendChild(h('div', { class: 'page-head' },
+      h('div', { class: 'page-title' }, h('div', { class: 'title-icon' }, icon('chart', 'icon')), h('div', {}, h('h1', { text: 'Dashboard' }), sub)),
+      h('div', { class: 'page-actions' }, range, reload)));
+    var body = h('div', { class: 'dash' }, h('div', { class: 'card' }, h('div', { class: 'empty' }, h('span', { text: 'Lade Kennzahlen …' }))));
+    p.appendChild(body);
+
+    function kpi(label, value, note, href) {
+      var el = h(href ? 'a' : 'div', { class: 'kpi', href: href || null },
+        h('span', { class: 'kpi-label', text: label }), h('span', { class: 'kpi-value', text: value }), note ? h('span', { class: 'kpi-note', text: note }) : null);
+      return el;
+    }
+
+    function loadDash() {
+      reload.disabled = true;
+      api('/dashboard?days=' + days).then(function (d) {
+        var k = d.kennzahlen;
+        clear(sub).appendChild(h('span', { class: 'tag', text: d.db }));
+        sub.appendChild(h('span', { class: 'tag info', text: 'letzte ' + d.days + ' Tage' }));
+        clear(body);
+        body.appendChild(h('div', { class: 'kpis' },
+          kpi('Umsatz', eurFmt.format(k.umsatzZeitraum), 'gesamt ' + eurFmt.format(k.umsatz)),
+          kpi('Bestellungen', nf.format(k.bestellungenZeitraum), 'gesamt ' + nf.format(k.bestellungen)),
+          kpi('Ø Bestellwert', eurFmt.format(k.durchschnitt), 'davon Zeitfenster-Aufpreise ' + eurFmt.format(k.aufpreise)),
+          kpi('Offene Aufträge', nf.format(k.offen), nf.format(k.abgeschlossen) + ' abgeschlossen', '#/auftraege'),
+          kpi('Kunden', nf.format(k.kunden), nf.format(k.konten) + ' mit Kundenkonto')));
+
+        var dayHolder = h('div', { class: 'chart-box' });
+        var table = h('table', { class: 'grid' }, h('thead', {}, h('tr', {}, h('th', { text: 'Tag' }), h('th', { class: 'num', text: 'Bestellungen' }), h('th', { class: 'num', text: 'Umsatz' }))),
+          h('tbody', {}, d.proTag.slice().reverse().filter(function (x) { return x.bestellungen; }).map(function (x) {
+            return h('tr', {}, h('td', { text: fmtDate(x.tag) }), h('td', { class: 'num', text: String(x.bestellungen) }), h('td', { class: 'num', text: eurFmt.format(x.umsatz) }));
+          })));
+        body.appendChild(h('div', { class: 'card span-2' },
+          h('div', { class: 'toolbar' }, h('span', { class: 'title', text: 'Umsatz pro Tag' }), h('span', { class: 'count', text: eurFmt.format(k.umsatzZeitraum) })),
+          dayHolder,
+          h('details', { class: 'as-table' }, h('summary', { text: 'Als Tabelle anzeigen' }), h('div', { class: 'table-wrap' }, table))));
+
+        body.appendChild(h('div', { class: 'card' },
+          h('div', { class: 'toolbar' }, h('span', { class: 'title', text: 'Top-Produkte' }), h('span', { class: 'count', text: 'nach Stück' })),
+          hbars(d.topProdukte, function (r) { return r.name; }, function (r) { return r.menge; }, function (r) { return r.menge + ' Stk · ' + eurFmt.format(r.umsatz); })));
+
+        body.appendChild(h('div', { class: 'card' },
+          h('div', { class: 'toolbar' }, h('span', { class: 'title', text: 'Umsatz nach Lieferort' })),
+          hbars(d.orte, function (r) { return r.ort; }, function (r) { return r.umsatz; }, function (r) { return eurFmt.format(r.umsatz); })));
+
+        var total = d.zahlung.reduce(function (n, z) { return n + z.umsatz; }, 0) || 1;
+        var stack = h('div', { class: 'stack' });
+        var legend = h('div', { class: 'legend' });
+        d.zahlung.forEach(function (z, i) {
+          var seg = h('span', { class: 'stack-seg c' + (i % 2 + 1), title: z.art + ': ' + eurFmt.format(z.umsatz) });
+          seg.style.flexGrow = String(z.umsatz || 0.0001);
+          stack.appendChild(seg);
+          legend.appendChild(h('span', { class: 'legend-item' }, h('span', { class: 'swatch c' + (i % 2 + 1) }),
+            h('span', { text: z.art + ': ' + eurFmt.format(z.umsatz) + ' (' + Math.round(100 * z.umsatz / total) + ' %, ' + z.bestellungen + ' Best.)' })));
+        });
+        body.appendChild(h('div', { class: 'card' },
+          h('div', { class: 'toolbar' }, h('span', { class: 'title', text: 'Zahlungsart' })),
+          d.zahlung.length ? h('div', { class: 'stack-box' }, stack, legend) : h('div', { class: 'empty small' }, h('span', { text: 'Noch keine Daten.' }))));
+
+        dayChart(dayHolder, d.proTag);
+        var redraw = debounce(function () { if (document.body.contains(dayHolder)) dayChart(dayHolder, d.proTag); else window.removeEventListener('resize', redraw); }, 150);
+        window.addEventListener('resize', redraw);
+      }).catch(function (e) {
+        clear(body).appendChild(h('div', { class: 'card' }, h('div', { class: 'empty' }, icon('alert', 'icon'), h('strong', { text: 'Dashboard konnte nicht geladen werden' }), h('span', { text: e.message }))));
+      }).then(function () { reload.disabled = false; });
+    }
+    loadDash();
+  }
 
   // =========================================================================
   // Aufträge: Shop-Bestellungen abschließen

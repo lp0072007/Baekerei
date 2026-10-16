@@ -183,6 +183,13 @@ Ergänzt die Datenbank um Lieferorte, Zeitfenster, fehlende Spalten und die Shop
 Vorhandene Daten bleiben erhalten; der Befehl darf mehrmals laufen. Bei einer Fehlermeldung diese an den Projektpartner schicken.
 Nach jedem `git pull` mit neuen Shop-Funktionen (z. B. Zahlungsart, Kundenkonten) noch einmal ausführen.
 
+## Schritt 4c – Demo-Bestellungen fürs Dashboard (optional)
+
+```powershell
+npm run demo-daten
+```
+Legt rund 80 Beispiel-Bestellungen der letzten 14 Tage an (Bemerkung „DEMO“, Kunden mit E-Mail `…@demo.baeckerei.at`). Damit zeigt das Dashboard im Admin-Bereich Umsatzkurven. Wieder löschen: `npm run demo-daten -- --weg`.
+
 ## Schritt 5 – Verbindung testen und starten
 
 ```powershell

@@ -12,7 +12,7 @@ const session = require('express-session');
 const sql = require('mssql');
 
 const { checkStatement } = require('./sqlGuard');
-const { verifyPassword, isHashed, DUMMY_HASH } = require('./lib/passwords');
+const { hashPassword, verifyPassword, isHashed, DUMMY_HASH } = require('./lib/passwords');
 const { createAuditLog } = require('./lib/audit');
 const { registerCrud } = require('./lib/crud');
 const { registerShop } = require('./lib/shop');
@@ -104,10 +104,23 @@ if (!config.users.length || config.users.some((u) => !u.name || !u.password)) {
   fail(['APP_USERS fehlt oder ist ungültig. Format: Benutzer:Passwort,Benutzer:Passwort', 'Tipp: npm run hash-password']);
 }
 
-const plainUsers = config.users.filter((u) => !isHashed(u.password)).map((u) => u.name);
+// Never keep passwords in plain text: hash them (scrypt + salt) and write them back to .env
+const plainUsers = config.users.filter((u) => !isHashed(u.password));
 if (plainUsers.length) {
-  console.warn(`WARNUNG: Passwörter im Klartext für: ${plainUsers.join(', ')}`);
-  console.warn('         Mit "npm run hash-password" gehashte Passwörter erzeugen.\n');
+  plainUsers.forEach((u) => { u.password = hashPassword(u.password); });
+  const line = 'APP_USERS=' + config.users.map((u) => `${u.name}:${u.password}`).join(',');
+  const envFile = path.join(__dirname, '.env');
+  let saved = false;
+  try {
+    const text = fs.readFileSync(envFile, 'utf8');
+    // only when the value really comes from this file (not from a system variable)
+    if (require('dotenv').parse(text).APP_USERS === process.env.APP_USERS && /^[ \t]*APP_USERS[ \t]*=.*$/m.test(text)) {
+      fs.writeFileSync(envFile, text.replace(/^[ \t]*APP_USERS[ \t]*=.*$/m, () => line));
+      saved = true;
+    }
+  } catch (e) { /* no .env file (variables from the system) */ }
+  console.log(`Passwörter verschlüsselt (scrypt + Salt) für: ${plainUsers.map((u) => u.name).join(', ')}`);
+  console.log(saved ? '  In .env gespeichert, dort steht kein Klartext mehr.\n' : '  Nur im Speicher. Für .env: npm run hash-password\n');
 }
 
 if (/^sa$/i.test(config.db.user || '')) {

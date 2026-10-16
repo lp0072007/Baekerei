@@ -180,13 +180,18 @@
 
   function renderChips() {
     var box = clear($('categoryChips'));
+    var sel = clear($('categorySelect'));
     ['Alle'].concat(categories()).forEach(function (c) {
       box.appendChild(h('button', {
         class: 'chip' + (state.filter === c ? ' active' : ''), type: 'button', role: 'tab', 'aria-selected': String(state.filter === c), text: c,
         onclick: function () { state.filter = c; renderChips(); renderProducts(); },
       }));
+      sel.appendChild(h('option', { value: c, text: c === 'Alle' ? 'Alle Kategorien' : c }));
     });
+    sel.value = state.filter;
   }
+  $('categorySelect').addEventListener('change', function () { state.filter = $('categorySelect').value; renderChips(); renderProducts(); });
+  $('productSearch').addEventListener('input', function () { state.search = $('productSearch').value.trim().toLowerCase(); renderProducts(); });
 
   function stepper(id, q) {
     return h('div', { class: 'stepper' },
@@ -202,15 +207,18 @@
     var cats = state.filter === 'Alle' ? categories() : [state.filter];
     var any = false;
     cats.forEach(function (c) {
-      var list = state.catalog.products.filter(function (p) { return (p.category || 'Weitere') === c; });
+      var list = state.catalog.products.filter(function (p) {
+        return (p.category || 'Weitere') === c && (!state.search || p.name.toLowerCase().indexOf(state.search) !== -1);
+      });
       if (!list.length) return;
       any = true;
       if (state.filter === 'Alle') box.appendChild(h('h3', { class: 'cat-title', text: c }));
       list.forEach(function (p) {
         var a = art(p);
         var q = state.cart.get(p.id) || 0;
-        box.appendChild(h('article', { class: 'pcard' },
-          h('div', { class: 'pimg', style: 'background:' + a.bg }, a.svg),
+        var hot = (state.catalog.beliebt || []).indexOf(p.id) !== -1;
+        box.appendChild(h('article', { class: 'pcard' + (hot ? ' hot' : '') },
+          h('div', { class: 'pimg', style: 'background:' + a.bg }, a.svg, hot ? h('span', { class: 'badge-hot' }, icon('star', 'icon-sm'), 'Beliebt') : null),
           h('div', { class: 'pbody' },
             h('div', { class: 'pname', text: p.name }),
             h('div', { class: 'pdesc', text: p.description || '' }),
@@ -219,7 +227,7 @@
               q ? stepper(p.id, q) : h('button', { class: 'add', type: 'button', onclick: function () { setQty(p.id, 1); bump(); toast(p.name + ' im Warenkorb'); } }, icon('plus', 'icon-sm'), 'Hinzufügen')))));
       });
     });
-    if (!any) box.appendChild(h('div', { class: 'empty', text: 'Keine Produkte in dieser Kategorie.' }));
+    if (!any) box.appendChild(h('div', { class: 'empty', text: state.search ? 'Kein Produkt gefunden für „' + state.search + '“.' : 'Keine Produkte in dieser Kategorie.' }));
   }
 
   function renderCartBadge() {
