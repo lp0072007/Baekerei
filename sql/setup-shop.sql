@@ -100,6 +100,13 @@ EXEC #AddColumn 'dbo.Kunde', 'Vorname', 'Vorname nvarchar(50) NULL';
 EXEC #AddColumn 'dbo.Kunde', 'Nachname', 'Nachname nvarchar(50) NULL';
 EXEC #AddColumn 'dbo.Kunde', 'Email,EMail,E_Mail,Mail', 'Email nvarchar(120) NULL';
 EXEC #AddColumn 'dbo.Kunde', 'Telefon,Telefonnummer,Tel', 'Telefon nvarchar(30) NULL';
+EXEC #AddColumn 'dbo.Kunde', 'Benutzername', 'Benutzername nvarchar(40) NULL';
+EXEC #AddColumn 'dbo.Kunde', 'PasswortHash', 'PasswortHash nvarchar(200) NULL';
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_Kunde_Benutzername' AND object_id = OBJECT_ID('dbo.Kunde'))
+BEGIN
+    EXEC (N'CREATE UNIQUE INDEX UX_Kunde_Benutzername ON dbo.Kunde (Benutzername) WHERE Benutzername IS NOT NULL');
+    PRINT N'+ Index: Benutzername eindeutig';
+END
 
 EXEC #AddColumn 'dbo.Bestellung', 'Datum,Bestelldatum,Bestellzeit', 'Datum datetime2(0) NOT NULL CONSTRAINT DF_Bestellung_Datum DEFAULT SYSDATETIME()';
 EXEC #AddColumn 'dbo.Bestellung', 'Status', 'Status nvarchar(20) NULL CONSTRAINT DF_Bestellung_Status DEFAULT N''offen''';

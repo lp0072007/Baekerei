@@ -2,7 +2,7 @@
 
 A bakery web shop plus an admin area (database browser) for **Microsoft SQL Server**.
 
-- **Shop (`/`):** public bakery start page. Customers put products from the `Produkt` table into a cart and order bindingly as guests (name, e-mail, optional phone): delivery to HTL Hollabrunn, Lebensmitteltechnologie or HLW in the school's fixed time window (free) or in an own window (2 € per started 10 minutes, 8:00–17:00, must not overlap fixed or already booked windows), or pickup at the bakery (Mo–Sa 6:00–18:00). Orders close 60 minutes before delivery/pickup. Run `npm run setup-shop` once to prepare the database.
+- **Shop (`/`):** public bakery start page. Customers put products from the `Produkt` table into a cart and order bindingly as guests (name, e-mail, optional phone) or with a customer account (username + password, details saved in `Kunde`, stay signed in for 30 days), paying cash or by card (card is a locked demo form, nothing is charged): delivery to HTL Hollabrunn, Lebensmitteltechnologie or HLW in the school's fixed time window (free) or in an own window (2 € per started 10 minutes, 8:00–17:00, must not overlap fixed or already booked windows), or pickup at the bakery (Mo–Sa 6:00–18:00). Orders close 60 minutes before delivery/pickup. Run `npm run setup-shop` once to prepare the database.
 - **Admin (`/admin`):** login for staff, leads to the database browser below. The view `vShopBestellungen` lists all shop orders.
 
 - **Login page:** only the configured users can get in.
@@ -44,7 +44,7 @@ npm run check-db
 npm run setup-shop
 ```
 
-Runs `sql/setup-shop.sql` against `DB_DEFAULT_DATABASE`: creates missing tables, adds missing columns (existing data is kept, existing names like `Bezeichnung` or `Menge` are reused), adds the tables `Lieferort` and `Zeitfenster`, the shop products and the view `vShopBestellungen`. Safe to run more than once. With a limited SQL login, also grant `INSERT` on `Kunde`, `Bestellung`, `Bestellposition` and `Zeitfenster`.
+Runs `sql/setup-shop.sql` against `DB_DEFAULT_DATABASE`: creates missing tables, adds missing columns (existing data is kept, existing names like `Bezeichnung` or `Menge` are reused), adds the tables `Lieferort` and `Zeitfenster`, the shop products, the columns `Zahlungsart`, `Benutzername` and `PasswortHash` (scrypt hash) and the view `vShopBestellungen`. Admins close orders on the **Aufträge** page. Safe to run more than once. With a limited SQL login, also grant `INSERT` on `Kunde`, `Bestellung`, `Bestellposition` and `Zeitfenster`.
 
 ## Setup checklist (secure)
 

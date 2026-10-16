@@ -53,6 +53,10 @@ a { color: inherit; }
 .top-links { display: flex; gap: 22px; margin-left: auto; font-weight: 700; }
 .top-links a { text-decoration: none; color: var(--ink-2); }
 .top-links a:hover { color: var(--crust); }
+.account-btn { display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--line); background: #fff; color: var(--crust); font-weight: 800; }
+.account-btn:hover { border-color: var(--honey); }
+.account-btn[hidden] { display: none; }
+
 .cart-btn { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 18px; border-radius: 999px; border: none; background: var(--crust); color: #fff; font-weight: 800; }
 .cart-btn:hover { background: var(--crust-2); }
 .badge { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--honey); color: var(--crust-2); font-size: 13px; font-weight: 800; display: grid; place-items: center; }
@@ -232,3 +236,22 @@ a { color: inherit; }
 @media (max-width: 420px) {
   .delivery-grid { grid-template-columns: 1fr; }
 }
+
+/* Kundenkonto */
+.link-btn { border: none; background: none; padding: 0; color: var(--crust); font-weight: 800; text-decoration: underline; cursor: pointer; font: inherit; }
+.login-hint { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 12px 14px; margin-bottom: 14px; border-radius: 12px; background: var(--cream-2); font-size: 14.5px; font-weight: 600; }
+.account-box { margin-top: 16px; display: grid; gap: 12px; }
+.account-box .form-grid[hidden] { display: none; }
+.account-note { margin: 0 0 14px; }
+.account-form { display: grid; gap: 14px; }
+.keep { display: flex; gap: 10px; align-items: center; font-size: 14.5px; cursor: pointer; }
+.keep input { width: 20px; height: 20px; accent-color: var(--crust); }
+.divider { font-size: 13px; font-weight: 800; color: var(--ink-2); text-transform: uppercase; letter-spacing: .06em; margin-top: 4px; }
+.hint.switch { margin-top: 16px; }
+.profile-head { display: flex; gap: 14px; align-items: center; margin-bottom: 18px; }
+.profile-head strong { display: block; font-size: 17px; }
+.profile-head span { color: var(--ink-2); font-size: 14px; }
+.avatar { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--crust); color: #fff; font-weight: 800; font-size: 20px; flex: none; }
+.foot-stack { display: grid; gap: 10px; }
+@media (max-width: 760px) { .account-label { display: none; } .account-btn { padding: 0 12px; margin-left: auto; } .account-btn:not([hidden]) + .cart-btn { margin-left: 0; } }
+@media (max-width: 420px) { .logo small { display: none; } }

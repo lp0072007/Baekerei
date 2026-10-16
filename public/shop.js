@@ -119,6 +119,9 @@
     order: load('order') || { lieferortId: null, datum: null, fenster: 'fix', beginn: null, dauer: 20, abholzeit: null, zahlung: 'bar', customer: {} },
     taken: {},
     done: null,
+    kunde: null,          // angemeldetes Kundenkonto
+    accountMode: 'login', // login | register
+    returnStep: null,     // zurück zu diesem Schritt nach Anmeldung
   };
   state.order.verbindlich = false;
 
@@ -245,14 +248,16 @@
     $('panel').hidden = true;
     $('scrim').hidden = true;
     document.body.style.overflow = '';
-    if (state.step === 'done') { state.step = 'cart'; state.done = null; }
+    if (state.step === 'done' || state.step === 'account') { state.step = 'cart'; state.done = null; }
     renderCartBadge();
   }
   $('cartBtn').addEventListener('click', function () { openPanel('cart'); });
+  $('accountBtn').addEventListener('click', function () { state.returnStep = null; openPanel('account'); });
   $('cartBarBtn').addEventListener('click', function () { openPanel(cartCount() ? 'delivery' : 'cart'); });
   $('panelClose').addEventListener('click', closePanel);
   $('scrim').addEventListener('click', closePanel);
   $('panelBack').addEventListener('click', function () {
+    if (state.step === 'account') { state.step = state.returnStep || 'cart'; state.returnStep = null; return renderPanel(); }
     var i = STEPS.findIndex(function (s) { return s[0] === state.step; });
     if (i > 0) { state.step = STEPS[i - 1][0]; renderPanel(); }
   });
@@ -260,7 +265,7 @@
 
   function renderSteps() {
     var ol = clear($('steps'));
-    if (state.step === 'done') return;
+    if (state.step === 'done' || state.step === 'account') return;
     var idx = STEPS.findIndex(function (s) { return s[0] === state.step; });
     STEPS.forEach(function (s, i) {
       ol.appendChild(h('li', { class: i < idx ? 'done' : i === idx ? 'current' : '' }, i < idx ? icon('check', 'icon-sm') : null, s[1]));
@@ -278,12 +283,13 @@
   function renderPanel() {
     var body = clear($('panelBody'));
     var foot = clear($('panelFoot'));
-    var titles = { cart: 'Warenkorb', delivery: 'Lieferung oder Abholung', contact: 'Deine Daten', review: 'Bestellung prüfen', done: 'Danke!' };
+    var titles = { cart: 'Warenkorb', delivery: 'Lieferung oder Abholung', contact: 'Deine Daten', review: 'Bestellung prüfen', done: 'Danke!',
+      account: state.kunde ? 'Mein Konto' : state.accountMode === 'register' ? 'Konto erstellen' : 'Anmelden' };
     $('panelTitle').textContent = titles[state.step];
-    $('panelBack').hidden = state.step === 'cart' || state.step === 'done';
+    $('panelBack').hidden = state.step === 'cart' || state.step === 'done' || (state.step === 'account' && !state.returnStep);
     foot.hidden = false;
     renderSteps();
-    ({ cart: stepCart, delivery: stepDelivery, contact: stepContact, review: stepReview, done: stepDone })[state.step](body, foot);
+    ({ cart: stepCart, delivery: stepDelivery, contact: stepContact, review: stepReview, done: stepDone, account: stepAccount })[state.step](body, foot);
     body.scrollTop = 0;
   }
 
@@ -473,34 +479,180 @@
   }
 
   // ---------- Step 3: contact
-  function stepContact(body, foot) {
-    var c = state.order.customer;
-    var fields = [
-      ['vorname', 'Vorname', 'text', 'given-name', true],
-      ['nachname', 'Nachname', 'text', 'family-name', true],
-      ['email', 'E-Mail', 'email', 'email', true],
-      ['telefon', 'Telefon (optional)', 'tel', 'tel', false],
-    ];
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  var CONTACT_FIELDS = [
+    ['vorname', 'Vorname', 'text', 'given-name', true],
+    ['nachname', 'Nachname', 'text', 'family-name', true],
+    ['email', 'E-Mail', 'email', 'email', true],
+    ['telefon', 'Telefon (optional)', 'tel', 'tel', false],
+  ];
+  function contactOk(c) { return (c.vorname || '').trim() && (c.nachname || '').trim() && EMAIL_RE.test((c.email || '').trim()); }
+  function fromAccount(k) { return { vorname: k.vorname || '', nachname: k.nachname || '', email: k.email || '', telefon: k.telefon || '' }; }
+
+  // Formularfelder für Kontaktdaten; onChange nach jeder Eingabe
+  function contactGrid(c, onChange, prefix) {
     var grid = h('div', { class: 'form-grid' });
     var inputs = {};
-    fields.forEach(function (f) {
-      var inp = h('input', { id: 'f_' + f[0], type: f[2], autocomplete: f[3], required: f[4], maxLength: f[0] === 'email' ? 120 : 50 });
+    CONTACT_FIELDS.forEach(function (f) {
+      var id = (prefix || 'f_') + f[0];
+      var inp = h('input', { id: id, name: f[0], type: f[2], autocomplete: f[3], required: f[4], maxLength: f[0] === 'email' ? 120 : 50 });
       inp.value = c[f[0]] || '';
-      inp.addEventListener('input', function () { c[f[0]] = inp.value; saveOrder(); update(); });
+      inp.addEventListener('input', function () { c[f[0]] = inp.value; onChange(); });
       inputs[f[0]] = inp;
-      grid.appendChild(h('div', { class: 'field' + (f[0] === 'email' ? ' wide' : '') }, h('label', { for: 'f_' + f[0], text: f[1] }), inp));
+      grid.appendChild(h('div', { class: 'field' + (f[0] === 'email' ? ' wide' : '') }, h('label', { for: id, text: f[1] }), inp));
     });
-    body.appendChild(grid);
-    body.appendChild(h('p', { class: 'hint', text: 'Kein Konto nötig. Mit derselben E-Mail erkennen wir dich beim nächsten Mal wieder.' }));
+    return { grid: grid, inputs: inputs };
+  }
 
-    var next = h('button', { class: 'btn btn-primary btn-block', type: 'button', text: 'Weiter zur Übersicht', onclick: function () { state.step = 'review'; renderPanel(); } });
+  function stepContact(body, foot) {
+    var o = state.order;
+    if (state.kunde && !o.customerFromAccount) { o.customer = fromAccount(state.kunde); o.customerFromAccount = true; saveOrder(); }
+    var c = o.customer;
+    var accounts = state.catalog.accounts;
+    var acc = { create: false, benutzername: '', passwort: '' };
+
+    if (state.kunde) {
+      body.appendChild(h('div', { class: 'msg ok account-note' }, icon('user', 'icon-sm'),
+        h('span', {}, 'Angemeldet als ', h('b', { text: state.kunde.benutzername }), '. Änderungen werden in deinem Konto gespeichert.')));
+    } else if (accounts) {
+      body.appendChild(h('div', { class: 'login-hint' }, h('span', { text: 'Schon ein Konto?' }),
+        h('button', { class: 'link-btn', type: 'button', text: 'Anmelden', onclick: function () { state.accountMode = 'login'; state.returnStep = 'contact'; state.step = 'account'; renderPanel(); } })));
+    }
+
+    var cg = contactGrid(c, function () { saveOrder(); update(); });
+    body.appendChild(cg.grid);
+
+    var err = h('div', { class: 'msg err', hidden: true }, icon('alert', 'icon-sm'), h('span'));
+    var accBox = null;
+    if (!state.kunde && accounts) {
+      var cb = h('input', { type: 'checkbox', id: 'mkAccount' });
+      var user = h('input', { id: 'f_user', name: 'username', type: 'text', autocomplete: 'username', maxLength: 30, placeholder: 'z. B. fabian' });
+      var pw = h('input', { id: 'f_pw', name: 'new-password', type: 'password', autocomplete: 'new-password', maxLength: 200, placeholder: 'mind. 8 Zeichen' });
+      var fields = h('div', { class: 'form-grid', hidden: true },
+        h('div', { class: 'field' }, h('label', { for: 'f_user', text: 'Benutzername' }), user),
+        h('div', { class: 'field' }, h('label', { for: 'f_pw', text: 'Passwort' }), pw));
+      cb.addEventListener('change', function () { acc.create = cb.checked; fields.hidden = !cb.checked; update(); if (cb.checked) user.focus(); });
+      user.addEventListener('input', function () { acc.benutzername = user.value; update(); });
+      pw.addEventListener('input', function () { acc.passwort = pw.value; update(); });
+      accBox = h('div', { class: 'account-box' },
+        h('label', { class: 'confirm', for: 'mkAccount' }, cb, h('span', {}, h('b', { text: 'Konto erstellen' }), ' – nächstes Mal nichts neu eingeben')),
+        fields);
+      body.appendChild(accBox);
+    } else if (!state.kunde) {
+      body.appendChild(h('p', { class: 'hint', text: 'Kein Konto nötig. Mit derselben E-Mail erkennen wir dich beim nächsten Mal wieder.' }));
+    }
+    body.appendChild(err);
+
+    var next = h('button', { class: 'btn btn-primary btn-block', type: 'button', text: 'Weiter zur Übersicht' });
+    next.addEventListener('click', function () {
+      err.hidden = true;
+      if (!acc.create) { state.step = 'review'; return renderPanel(); }
+      next.disabled = true;
+      api('/register', { benutzername: acc.benutzername.trim(), passwort: acc.passwort, vorname: c.vorname, nachname: c.nachname, email: c.email, telefon: c.telefon })
+        .then(function (d) { setKunde(d.kunde); toast('Konto erstellt, du bist angemeldet'); state.step = 'review'; renderPanel(); })
+        .catch(function (e) { err.hidden = false; err.lastChild.textContent = e.message; next.disabled = false; });
+    });
     function update() {
-      var ok = (c.vorname || '').trim() && (c.nachname || '').trim() && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test((c.email || '').trim());
+      var ok = contactOk(c) && (!acc.create || (/^[A-Za-z0-9._-]{3,30}$/.test(acc.benutzername.trim()) && acc.passwort.length >= 8));
       next.disabled = !ok;
     }
     update();
     summary(foot, next);
-    setTimeout(function () { (c.vorname ? inputs.email : inputs.vorname).focus(); }, 30);
+    setTimeout(function () { (c.vorname ? cg.inputs.email : cg.inputs.vorname).focus(); }, 30);
+  }
+
+  // ---------- Kundenkonto: anmelden, registrieren, Daten ändern
+  function setKunde(k) {
+    state.kunde = k || null;
+    var o = state.order;
+    if (k) { o.customer = fromAccount(k); o.customerFromAccount = true; } else { o.customerFromAccount = false; }
+    saveOrder();
+    renderAccountBtn();
+  }
+  function renderAccountBtn() {
+    var b = $('accountBtn');
+    b.hidden = !(state.catalog && state.catalog.accounts);
+    $('accountLabel').textContent = state.kunde ? (state.kunde.vorname || state.kunde.benutzername) : 'Anmelden';
+    b.setAttribute('aria-label', state.kunde ? 'Mein Konto' : 'Anmelden');
+  }
+  function afterAccount() {
+    if (state.returnStep) { state.step = state.returnStep; state.returnStep = null; renderPanel(); } else renderPanel();
+  }
+
+  function stepAccount(body, foot) {
+    var err = h('div', { class: 'msg err', hidden: true }, icon('alert', 'icon-sm'), h('span'));
+    var fail = function (btn) { return function (e) { err.hidden = false; err.lastChild.textContent = e.message; btn.disabled = false; }; };
+
+    if (state.kunde) {   // Profil
+      var c = fromAccount(state.kunde);
+      body.appendChild(h('div', { class: 'profile-head' }, h('div', { class: 'avatar', text: (c.vorname || '?').charAt(0).toUpperCase() }),
+        h('div', {}, h('strong', { text: c.vorname + ' ' + c.nachname }), h('span', { text: 'Benutzername: ' + state.kunde.benutzername }))));
+      var save = h('button', { class: 'btn btn-primary btn-block', type: 'button', text: 'Daten speichern' });
+      var cg = contactGrid(c, function () { save.disabled = !contactOk(c); }, 'p_');
+      body.appendChild(cg.grid);
+      body.appendChild(err);
+      save.addEventListener('click', function () {
+        save.disabled = true; err.hidden = true;
+        api('/me', c).then(function (d) { setKunde(d.kunde); toast('Gespeichert'); renderPanel(); }).catch(fail(save));
+      });
+      var out = h('button', { class: 'btn btn-ghost btn-block', type: 'button', text: 'Abmelden' });
+      out.addEventListener('click', function () {
+        api('/logout', {}).then(function () { setKunde(null); state.order.customer = {}; saveOrder(); toast('Abgemeldet'); closePanel(); }).catch(fail(out));
+      });
+      foot.appendChild(h('div', { class: 'foot-stack' }, save, out));
+      return;
+    }
+
+    if (state.accountMode === 'register') {
+      var r = Object.assign({}, state.order.customer || {});
+      var form = h('form', { id: 'regForm', class: 'account-form', autocomplete: 'on' });
+      var ru = h('input', { id: 'r_user', name: 'username', type: 'text', autocomplete: 'username', required: true, maxLength: 30 });
+      var rp = h('input', { id: 'r_pw', name: 'new-password', type: 'password', autocomplete: 'new-password', required: true, maxLength: 200 });
+      var regBtn = h('button', { class: 'btn btn-primary btn-block', type: 'submit', form: 'regForm', text: 'Konto erstellen' });
+      var check = function () { regBtn.disabled = !(contactOk(r) && /^[A-Za-z0-9._-]{3,30}$/.test(ru.value.trim()) && rp.value.length >= 8); };
+      form.appendChild(h('div', { class: 'form-grid' },
+        h('div', { class: 'field' }, h('label', { for: 'r_user', text: 'Benutzername' }), ru),
+        h('div', { class: 'field' }, h('label', { for: 'r_pw', text: 'Passwort (mind. 8 Zeichen)' }), rp)));
+      form.appendChild(h('div', { class: 'divider', text: 'Deine Daten' }));
+      form.appendChild(contactGrid(r, check, 'r_').grid);
+      ru.addEventListener('input', check); rp.addEventListener('input', check);
+      form.addEventListener('submit', function (e) {
+        e.preventDefault(); regBtn.disabled = true; err.hidden = true;
+        api('/register', Object.assign({ benutzername: ru.value.trim(), passwort: rp.value }, r))
+          .then(function (d) { setKunde(d.kunde); toast('Konto erstellt, du bist angemeldet'); afterAccount(); }).catch(fail(regBtn));
+      });
+      body.appendChild(form);
+      body.appendChild(err);
+      body.appendChild(h('p', { class: 'hint switch' }, 'Schon ein Konto? ', h('button', { class: 'link-btn', type: 'button', text: 'Anmelden', onclick: function () { state.accountMode = 'login'; renderPanel(); } })));
+      check();
+      foot.appendChild(regBtn);
+      setTimeout(function () { ru.focus(); }, 30);
+      return;
+    }
+
+    // Anmelden
+    var lf = h('form', { id: 'loginForm', class: 'account-form', autocomplete: 'on' });
+    var lu = h('input', { id: 'l_user', name: 'username', type: 'text', autocomplete: 'username', required: true, maxLength: 40 });
+    var lp = h('input', { id: 'l_pw', name: 'password', type: 'password', autocomplete: 'current-password', required: true, maxLength: 200 });
+    var keep = h('input', { type: 'checkbox', id: 'l_keep' }); keep.checked = true;
+    lu.value = load('lastUser') || '';
+    var loginBtn = h('button', { class: 'btn btn-primary btn-block', type: 'submit', form: 'loginForm', text: 'Anmelden' });
+    lf.appendChild(h('div', { class: 'form-grid' },
+      h('div', { class: 'field wide' }, h('label', { for: 'l_user', text: 'Benutzername' }), lu),
+      h('div', { class: 'field wide' }, h('label', { for: 'l_pw', text: 'Passwort' }), lp)));
+    lf.appendChild(h('label', { class: 'keep', for: 'l_keep' }, keep, h('span', { text: 'Angemeldet bleiben (30 Tage)' })));
+    lf.addEventListener('submit', function (e) {
+      e.preventDefault(); loginBtn.disabled = true; err.hidden = true;
+      api('/login', { benutzername: lu.value.trim(), passwort: lp.value, merken: keep.checked })
+        .then(function (d) { store('lastUser', lu.value.trim()); setKunde(d.kunde); toast('Hallo ' + (d.kunde.vorname || d.kunde.benutzername) + '!'); afterAccount(); })
+        .catch(fail(loginBtn));
+    });
+    body.appendChild(h('p', { class: 'hint', text: 'Mit Konto sind Name, E-Mail und Telefon beim Bestellen schon ausgefüllt.' }));
+    body.appendChild(lf);
+    body.appendChild(err);
+    body.appendChild(h('p', { class: 'hint switch' }, 'Noch kein Konto? ', h('button', { class: 'link-btn', type: 'button', text: 'Konto erstellen', onclick: function () { state.accountMode = 'register'; renderPanel(); } })));
+    foot.appendChild(loginBtn);
+    setTimeout(function () { (lu.value ? lp : lu).focus(); }, 30);
   }
 
   // ---------- Step 4: review + binding order
@@ -565,6 +717,7 @@
         verbindlich: true,
       }).then(function (res) {
         state.done = res;
+        if (state.kunde) Object.assign(state.kunde, fromAccount(c));
         state.cart.clear(); saveCart();
         o.verbindlich = false; o.beginn = null; o.abholzeit = null; o.zahlung = 'bar';
         state.taken = {};
@@ -624,6 +777,8 @@
     state.cart.forEach(function (q, id) { if (!productById(id)) state.cart.delete(id); });
     if (state.order.lieferortId && !location()) state.order.lieferortId = null;
     renderDelivery(); renderChips(); renderProducts(); renderCartBadge();
+    renderAccountBtn();
+    if (cat.accounts) api('/me').then(function (d) { if (d.kunde) setKunde(d.kunde); else if (state.order.customerFromAccount) { state.order.customerFromAccount = false; saveOrder(); } }).catch(function () {});
   }).catch(function (e) {
     clear($('products')).appendChild(h('div', { class: 'empty', text: e.message }));
   });

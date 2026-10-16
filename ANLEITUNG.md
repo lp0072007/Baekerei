@@ -181,6 +181,7 @@ npm run setup-shop
 ```
 Ergänzt die Datenbank um Lieferorte, Zeitfenster, fehlende Spalten und die Shop-Produkte.
 Vorhandene Daten bleiben erhalten; der Befehl darf mehrmals laufen. Bei einer Fehlermeldung diese an den Projektpartner schicken.
+Nach jedem `git pull` mit neuen Shop-Funktionen (z. B. Zahlungsart, Kundenkonten) noch einmal ausführen.
 
 ## Schritt 5 – Verbindung testen und starten
 
