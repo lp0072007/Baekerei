@@ -54,7 +54,7 @@
     }
     return fetch('/api' + path, init).then(function (res) {
       if (res.status === 401) {
-        location.href = '/';
+        location.href = '/admin';
         throw new Error('Nicht angemeldet.');
       }
       return res.json().catch(function () { return {}; }).then(function (data) {

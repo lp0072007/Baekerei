@@ -9,7 +9,8 @@
     "check-db": "node check-db.js",
     "hash-password": "node hash-password.js",
     "make-cert": "node make-cert.js",
-    "secret": "node -e \"console.log(require('crypto').randomBytes(48).toString('hex'))\""
+    "secret": "node -e \"console.log(require('crypto').randomBytes(48).toString('hex'))\"",
+    "setup-shop": "node setup-shop.js"
   },
   "engines": {
     "node": ">=18"

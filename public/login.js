@@ -8,7 +8,7 @@
   if (code && messages[code]) {
     document.getElementById('alertText').textContent = messages[code];
     document.getElementById('alert').hidden = false;
-    history.replaceState(null, '', '/');
+    history.replaceState(null, '', '/admin');
   }
 
   var pw = document.getElementById('password');

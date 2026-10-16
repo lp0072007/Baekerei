@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Anmelden · Datenbankbrowser</title>
+  <title>Mitarbeiter-Login · Bäckerei</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@300;400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="/static/style.css">
@@ -24,8 +24,8 @@
         <div><strong>Datenbankbrowser</strong><span>Microsoft SQL Server</span></div>
       </div>
       <form class="login-form" method="post" action="/login" autocomplete="on">
-        <h1>Anmelden</h1>
-        <p>Bitte melde dich mit deinem Benutzer an.</p>
+        <h1>Mitarbeiter-Login</h1>
+        <p>Zugang zur Verwaltung von Produkten, Bestellungen und Daten.</p>
 
         <div class="strip err login-alert" id="alert" role="alert" hidden>
           <svg class="icon-sm"><use href="#i-alert"/></svg><span id="alertText"></span>
@@ -51,7 +51,7 @@
         <button class="btn btn-emph" type="submit">Anmelden</button>
       </form>
     </div>
-    <div class="login-foot">Geschützter Bereich · alle Anmeldungen werden protokolliert</div>
+    <div class="login-foot"><a href="/">← Zurück zum Shop</a> · alle Anmeldungen werden protokolliert</div>
   </main>
 
   <script src="/static/login.js"></script>

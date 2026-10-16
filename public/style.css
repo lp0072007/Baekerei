@@ -201,6 +201,8 @@ kbd {
 .menu form { margin: 0; border-top: 1px solid var(--line); padding-top: 6px; }
 .menu-item { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: none; border-radius: 8px; background: none; text-align: left; font-weight: 600; }
 .menu-item:hover { background: var(--surface-3); }
+a.menu-item { color: var(--ink); text-decoration: none; }
+.login-foot a { color: var(--primary); font-weight: 700; text-decoration: none; }
 .menu-item.danger { color: var(--err); }
 .menu-item.danger:hover { background: var(--err-soft); }
 

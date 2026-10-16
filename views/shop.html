@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bäckerei · Online bestellen</title>
+  <meta name="description" content="Frisches Gebäck, Brot, belegte Semmeln und Getränke online bestellen – Lieferung an HTL, Lebensmitteltechnologie und HLW Hollabrunn oder Abholung.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,800&family=Nunito+Sans:wght@400;600;700;800&display=swap">
+  <link rel="stylesheet" href="/static/shop.css">
+</head>
+<body>
+  <svg class="sprite" aria-hidden="true">
+    <symbol id="i-cart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.7a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17.5" cy="20" r="1.3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-truck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></symbol>
+    <symbol id="i-store" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v10h16V10"/><path d="M3 10l2-6h14l2 6"/><path d="M3 10c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3"/><path d="M10 20v-5h4v5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-school" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c2 2 10 2 12 0v-5"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <a class="logo" href="/">
+      <svg class="logo-mark" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="#7a3e1d"/><path d="M11 28c0-8 6-14 13-14s13 6 13 14c0 3-2 5-5 5H16c-3 0-5-2-5-5z" fill="#e8a65c"/><path d="M18 18c2 3 2 9 0 15M24 15c2 4 2 13 0 18M30 18c-2 3-2 9 0 15" stroke="#7a3e1d" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+      <span><strong>Bäckerei</strong><small>Frisch gebacken · Hollabrunn</small></span>
+    </a>
+    <nav class="top-links">
+      <a href="#sortiment">Sortiment</a>
+      <a href="#lieferung">Lieferung</a>
+    </nav>
+    <button class="cart-btn" id="cartBtn" type="button" aria-label="Warenkorb öffnen">
+      <svg class="icon"><use href="#i-cart"/></svg>
+      <span class="cart-label">Warenkorb</span>
+      <span class="badge" id="cartCount" hidden>0</span>
+    </button>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-text">
+        <p class="eyebrow">Online bestellen · in der Pause genießen</p>
+        <h1>Frisch gebacken.<br>Pünktlich zur Pause.</h1>
+        <p class="lead">Semmeln, Brot, belegte Weckerl und kalte Getränke – wir liefern direkt an eure Schule oder ihr holt euch alles in der Bäckerei ab.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#sortiment">Jetzt bestellen</a>
+          <a class="btn btn-ghost" href="#lieferung">Lieferzeiten</a>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="bread-plate">
+          <svg viewBox="0 0 320 240">
+            <ellipse cx="160" cy="205" rx="140" ry="22" fill="#e9d6bd"/>
+            <path d="M40 170c0-55 55-95 120-95s120 40 120 95c0 18-14 30-32 30H72c-18 0-32-12-32-30z" fill="#c9773a"/>
+            <path d="M52 168c0-48 48-82 108-82s108 34 108 82" fill="none" stroke="#e8a65c" stroke-width="6" stroke-linecap="round" opacity=".7"/>
+            <path d="M95 110c14 20 16 55 4 85M140 92c14 26 16 75 2 105M190 92c-14 26-16 75-2 105M230 110c-14 20-16 55-4 85" stroke="#8a4520" stroke-width="7" fill="none" stroke-linecap="round"/>
+            <circle cx="70" cy="60" r="26" fill="#e8a65c"/><path d="M58 52q12 6 24 0M58 66q12-6 24 0M70 36v48" stroke="#a65a28" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <circle cx="262" cy="56" r="20" fill="#d98c45"/><circle cx="256" cy="50" r="2" fill="#5b3a1e"/><circle cx="266" cy="58" r="2" fill="#5b3a1e"/><circle cx="260" cy="64" r="2" fill="#5b3a1e"/><circle cx="270" cy="48" r="2" fill="#5b3a1e"/>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <section class="delivery" id="lieferung" aria-label="Lieferzeiten">
+      <div class="delivery-grid" id="deliveryInfo"></div>
+      <p class="delivery-note">Andere Pause? Eigenes Zeitfenster zwischen 8:00 und 17:00 buchen – <strong>2 € pro angefangene 10 Minuten</strong>.</p>
+    </section>
+
+    <section class="catalog" id="sortiment">
+      <div class="section-head">
+        <h2>Unser Sortiment</h2>
+        <div class="chips" id="categoryChips" role="tablist" aria-label="Kategorien"></div>
+      </div>
+      <div class="products" id="products">
+        <div class="loading">Sortiment wird geladen …</div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>© Bäckerei · Schulprojekt HTL Hollabrunn</span>
+    <a href="/admin" class="admin-link"><svg class="icon-sm"><use href="#i-lock"/></svg> Mitarbeiter-Login</a>
+  </footer>
+
+  <div class="cart-bar" id="cartBar" hidden>
+    <span id="cartBarText"></span>
+    <button class="btn btn-primary" type="button" id="cartBarBtn">Zur Kasse</button>
+  </div>
+
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle" hidden>
+    <div class="panel-head">
+      <button class="icon-btn" id="panelBack" type="button" aria-label="Zurück" hidden><svg class="icon"><use href="#i-back"/></svg></button>
+      <div>
+        <h2 id="panelTitle">Warenkorb</h2>
+        <ol class="steps" id="steps" aria-label="Schritte"></ol>
+      </div>
+      <button class="icon-btn" id="panelClose" type="button" aria-label="Schließen"><svg class="icon"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="panel-body" id="panelBody"></div>
+    <div class="panel-foot" id="panelFoot"></div>
+  </aside>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <script src="/static/shop.js"></script>
+</body>
+</html>

@@ -1,6 +1,9 @@
 # Datenbankbrowser
 
-A web-based SQL browser for **Microsoft SQL Server**, protected by a login page.
+A bakery web shop plus an admin area (database browser) for **Microsoft SQL Server**.
+
+- **Shop (`/`):** public bakery start page. Customers put products from the `Produkt` table into a cart and order bindingly as guests (name, e-mail, optional phone): delivery to HTL Hollabrunn, Lebensmitteltechnologie or HLW in the school's fixed time window (free) or in an own window (2 € per started 10 minutes, 8:00–17:00, must not overlap fixed or already booked windows), or pickup at the bakery (Mo–Sa 6:00–18:00). Orders close 60 minutes before delivery/pickup. Run `npm run setup-shop` once to prepare the database.
+- **Admin (`/admin`):** login for staff, leads to the database browser below. The view `vShopBestellungen` lists all shop orders.
 
 - **Login page:** only the configured users can get in.
 - **Shell bar:** menu button, database picker, global search (**Ctrl + K**), user menu with status and logout.
@@ -27,13 +30,21 @@ cp .env.example .env     # Windows: copy .env.example .env
 npm start
 ```
 
-Open <http://localhost:3000>.
+Open <http://localhost:3000> for the shop and <http://localhost:3000/admin> for the admin area.
 
 If the connection fails, run the connection check. It tests login and database step by step and explains the error:
 
 ```bash
 npm run check-db
 ```
+
+## Shop setup
+
+```bash
+npm run setup-shop
+```
+
+Runs `sql/setup-shop.sql` against `DB_DEFAULT_DATABASE`: creates missing tables, adds missing columns (existing data is kept, existing names like `Bezeichnung` or `Menge` are reused), adds the tables `Lieferort` and `Zeitfenster`, the shop products and the view `vShopBestellungen`. Safe to run more than once. With a limited SQL login, also grant `INSERT` on `Kunde`, `Bestellung`, `Bestellposition` and `Zeitfenster`.
 
 ## Setup checklist (secure)
 

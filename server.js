@@ -15,6 +15,7 @@ const { checkStatement } = require('./sqlGuard');
 const { verifyPassword, isHashed, DUMMY_HASH } = require('./lib/passwords');
 const { createAuditLog } = require('./lib/audit');
 const { registerCrud } = require('./lib/crud');
+const { registerShop } = require('./lib/shop');
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -220,7 +221,7 @@ function requireAuth(req, res, next) {
 
 function deny(req, res) {
   if (req.originalUrl.startsWith('/api/')) return res.status(401).json({ error: 'Nicht angemeldet.' });
-  return res.redirect('/');
+  return res.redirect('/admin');
 }
 
 // Reject cross-site form/API posts (in addition to SameSite cookies)
@@ -285,8 +286,14 @@ app.use(
 
 app.use('/static', express.static(path.join(__dirname, 'public'), { index: false }));
 
-// Landing page: login form, or the browser when already logged in
+// Public bakery shop
 app.get('/', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.sendFile(path.join(__dirname, 'views', 'shop.html'));
+});
+
+// Admin area: login form, or the database browser when already logged in
+app.get('/admin', (req, res) => {
   const s = req.session;
   const loggedIn = s.user && Date.now() - (s.loginAt || 0) <= config.sessionMaxMs;
   res.set('Cache-Control', 'no-store');
@@ -300,7 +307,7 @@ app.post('/login', sameOrigin, (req, res) => {
 
   if (isLocked('ip:' + ip) || isLocked(userKey)) {
     audit.write('login_locked', { user: username, ip });
-    return res.redirect('/?error=locked');
+    return res.redirect('/admin?error=locked');
   }
 
   const user = findUser(username, req.body.password);
@@ -308,17 +315,17 @@ app.post('/login', sameOrigin, (req, res) => {
     recordFailure('ip:' + ip);
     recordFailure(userKey);
     audit.write('login_failed', { user: username, ip });
-    return res.redirect('/?error=invalid');
+    return res.redirect('/admin?error=invalid');
   }
 
   failures.delete('ip:' + ip);
   failures.delete(userKey);
   req.session.regenerate((err) => {
-    if (err) return res.redirect('/?error=server');
+    if (err) return res.redirect('/admin?error=server');
     req.session.user = user.name;
     req.session.loginAt = Date.now();
     audit.write('login', { user: user.name, ip });
-    res.redirect('/');
+    res.redirect('/admin');
   });
 });
 
@@ -326,7 +333,7 @@ app.post('/logout', sameOrigin, (req, res) => {
   if (req.session.user) audit.write('logout', { user: req.session.user, ip: req.ip });
   req.session.destroy(() => {
     res.clearCookie('dbbrowser.sid');
-    res.redirect('/');
+    res.redirect('/admin');
   });
 });
 
@@ -449,6 +456,7 @@ function serialize(value) {
 }
 
 registerCrud(api, { getPool, resolveDatabase, audit, config, wrap });
+registerShop(app, { getPool, config, audit, sameOrigin });
 
 app.use('/api', api);
 

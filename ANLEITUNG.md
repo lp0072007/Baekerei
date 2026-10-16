@@ -174,6 +174,14 @@ Sicherheit** → **SQL Server- und Windows-Authentifizierungsmodus** → OK → 
 
 ---
 
+## Schritt 4b – Datenbank für den Shop vorbereiten (einmalig)
+
+```powershell
+npm run setup-shop
+```
+Ergänzt die Datenbank um Lieferorte, Zeitfenster, fehlende Spalten und die Shop-Produkte.
+Vorhandene Daten bleiben erhalten; der Befehl darf mehrmals laufen. Bei einer Fehlermeldung diese an den Projektpartner schicken.
+
 ## Schritt 5 – Verbindung testen und starten
 
 ```powershell
@@ -183,7 +191,7 @@ Endet die Ausgabe mit **„Alles OK“**, starten:
 ```powershell
 npm start
 ```
-Im Browser **http://localhost:3000** öffnen und mit einem Benutzer aus `APP_USERS` anmelden.
+Im Browser **http://localhost:3000** öffnen: das ist der Shop. Der Admin-Bereich liegt unter **http://localhost:3000/admin** (Anmeldung mit einem Benutzer aus `APP_USERS`).
 
 Beenden: im PowerShell-Fenster **Strg + C**.
 
