@@ -28,29 +28,41 @@ if ($line) { $port = [int]$line.Matches[0].Groups[1].Value }
 $env:TRUST_PROXY = 'loopback'
 $env:HOST = '127.0.0.1'
 
-Write-Host "Starte App auf http://localhost:$port ..." -ForegroundColor Cyan
-$app = Start-Process -FilePath 'cmd.exe' -ArgumentList '/k', 'title Datenbankbrowser && npm start' -PassThru
-
-# Warten, bis die App antwortet
-$ready = $false
-for ($i = 0; $i -lt 30; $i++) {
-    Start-Sleep -Seconds 1
+function Test-AppPort([int]$p) {
+    # Direkt auf 127.0.0.1 pruefen: "localhost" ist unter Windows oft zuerst IPv6 (::1)
+    $client = New-Object System.Net.Sockets.TcpClient
     try {
-        Invoke-WebRequest -Uri "http://localhost:$port/" -UseBasicParsing -TimeoutSec 2 | Out-Null
-        $ready = $true; break
-    } catch { }
+        $task = $client.ConnectAsync('127.0.0.1', $p)
+        return ($task.Wait(1000) -and $client.Connected)
+    } catch { return $false } finally { $client.Close() }
 }
-if (-not $ready) {
-    Write-Host 'Die App startet nicht. Fehlermeldung im zweiten Fenster ansehen.' -ForegroundColor Red
-    Read-Host 'Enter zum Schliessen'; exit 1
+
+$app = $null
+if (Test-AppPort $port) {
+    Write-Host "App laeuft bereits auf Port $port, nutze diese." -ForegroundColor Cyan
+} else {
+    Write-Host "Starte App auf http://localhost:$port ..." -ForegroundColor Cyan
+    $app = Start-Process -FilePath 'cmd.exe' -ArgumentList '/k', 'title Datenbankbrowser && npm start' -PassThru
+
+    # Warten, bis die App antwortet
+    $ready = $false
+    for ($i = 0; $i -lt 40; $i++) {
+        Start-Sleep -Seconds 1
+        if (Test-AppPort $port) { $ready = $true; break }
+    }
+    if (-not $ready) {
+        Write-Host 'Die App startet nicht. Fehlermeldung im zweiten Fenster ansehen.' -ForegroundColor Red
+        Read-Host 'Enter zum Schliessen'; exit 1
+    }
 }
 
 Write-Host 'App laeuft. Starte Tunnel ...' -ForegroundColor Cyan
 try {
     $shown = $false
-    & cloudflared tunnel --url "http://localhost:$port" 2>&1 | ForEach-Object {
+    & cloudflared tunnel --url "http://127.0.0.1:$port" 2>&1 | ForEach-Object {
         $text = "$_"
-        if (-not $shown -and $text -match 'https://[a-z0-9-]+\.trycloudflare\.com') {
+        Write-Host $text -ForegroundColor DarkGray
+        if (-not $shown -and $text -match 'https://(?!api\.)[a-z0-9-]+\.trycloudflare\.com') {
             $shown = $true
             $url = $Matches[0]
             try { Set-Clipboard -Value $url } catch { }
