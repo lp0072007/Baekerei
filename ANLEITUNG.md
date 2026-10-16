@@ -189,6 +189,26 @@ Beenden: im PowerShell-Fenster **Strg + C**.
 
 ---
 
+---
+
+## Präsentieren mit Link für andere (Tunnel)
+
+Einmalig installieren:
+```powershell
+winget install --id Cloudflare.cloudflared
+```
+Danach PowerShell neu öffnen.
+
+Zum Präsentieren im Projektordner **`start-demo.cmd` doppelklicken**:
+- startet die App in einem eigenen Fenster
+- startet den Cloudflare-Tunnel
+- zeigt den Link `https://….trycloudflare.com` grün an und kopiert ihn in die Zwischenablage
+
+Link verschicken, Zugangsdaten nur mündlich. Beenden: **Strg + C** im Tunnel-Fenster (schließt die App mit).
+Der Link ändert sich bei jedem Start, der Laptop muss eingeschaltet bleiben.
+
+---
+
 ## Hilfe bei Fehlermeldungen
 
 | Meldung | Ursache und Lösung |
