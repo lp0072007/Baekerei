@@ -125,6 +125,64 @@
   };
   state.order.verbindlich = false;
 
+  // ---------- Produktfotos (npm run fotos legt sie in /static/img/shop ab)
+  var PHOTO_RULES = [
+    [/cola.*(zero|light)/, ['cola-zero', 'cola']],
+    [/cola/, ['cola']],
+    [/fanta.*zero/, ['fanta-zero', 'fanta']],
+    [/fanta/, ['fanta']],
+    [/sprite.*zero/, ['sprite-zero', 'sprite']],
+    [/sprite/, ['sprite']],
+    [/wasser|mineral/, ['wasser']],
+    [/schinken/, ['schinken-kaese']],
+    [/extrawurst|wurst/, ['extrawurst']],
+    [/leberk/, ['leberkaese']],
+    [/veggie|vegan|gemüse/, ['veggie']],
+    [/käsestange|kaesestange/, ['kaesestange']],
+    [/vollkorn/, ['vollkornbrot', 'bauernbrot']],
+    [/brot/, ['bauernbrot']],
+    [/mohn|flesserl/, ['mohnflesserl']],
+    [/kornspitz|spitz/, ['kornspitz']],
+    [/salz|stangerl|brezel/, ['salzstangerl']],
+    [/semmel|weckerl|brötchen/, ['semmel']],
+  ];
+  var CATEGORY_PHOTO = { 'gebäck': 'semmel', 'brot': 'bauernbrot', 'belegtes': 'schinken-kaese' };
+  function photoUrl(key) { return '/static/img/shop/' + key + '.jpg'; }
+  function hasPhoto(key) { return !!(state.catalog && state.catalog.photos && state.catalog.photos.indexOf(key) !== -1); }
+  function photoFor(p) {
+    var n = (p.name || '').toLowerCase();
+    for (var i = 0; i < PHOTO_RULES.length; i++) {
+      if (PHOTO_RULES[i][0].test(n)) {
+        var hit = PHOTO_RULES[i][1].find(hasPhoto);
+        if (hit) return photoUrl(hit);
+        break;
+      }
+    }
+    var cat = CATEGORY_PHOTO[(p.category || '').toLowerCase()];
+    return cat && hasPhoto(cat) ? photoUrl(cat) : null;
+  }
+  // Bildfläche: Foto, sonst (oder wenn das Foto fehlt) die Zeichnung
+  function productVisual(p, cls) {
+    var a = art(p);
+    var url = photoFor(p);
+    if (!url) return h('div', { class: cls, style: 'background:' + a.bg }, a.svg);
+    var box = h('div', { class: cls + ' photo' });
+    var img = h('img', { src: url, alt: p.name, loading: 'lazy', decoding: 'async' });
+    img.addEventListener('error', function () { box.className = cls; box.style.background = a.bg; clear(box).appendChild(a.svg); });
+    box.appendChild(img);
+    return box;
+  }
+  function renderHeroPhoto() {
+    if (!hasPhoto('hero')) return;
+    var holder = document.querySelector('.hero-art');
+    var img = h('img', { src: photoUrl('hero'), alt: 'Frisches Brot und Gebäck in der Bäckerei', decoding: 'async' });
+    img.addEventListener('error', function () { fig.remove(); plate.hidden = false; });
+    var plate = holder.querySelector('.bread-plate');
+    var fig = h('figure', { class: 'hero-photo' }, img, h('figcaption', {}, icon('clock', 'icon-sm'), 'Frisch aus dem Ofen ab 6:00'));
+    plate.hidden = true;
+    holder.appendChild(fig);
+  }
+
   function productById(id) { return state.catalog.products.find(function (p) { return p.id === id; }); }
   function saveCart() {
     var o = {}; state.cart.forEach(function (v, k) { o[k] = v; });
@@ -207,10 +265,9 @@
       any = true;
       if (state.filter === 'Alle') box.appendChild(h('h3', { class: 'cat-title', text: c }));
       list.forEach(function (p) {
-        var a = art(p);
         var q = state.cart.get(p.id) || 0;
         box.appendChild(h('article', { class: 'pcard' },
-          h('div', { class: 'pimg', style: 'background:' + a.bg }, a.svg),
+          productVisual(p, 'pimg'),
           h('div', { class: 'pbody' },
             h('div', { class: 'pname', text: p.name }),
             h('div', { class: 'pdesc', text: p.description || '' }),
@@ -303,9 +360,8 @@
     state.cart.forEach(function (q, id) {
       var p = productById(id);
       if (!p) return;
-      var a = art(p);
       body.appendChild(h('div', { class: 'line' },
-        h('div', { class: 'thumb', style: 'background:' + a.bg }, a.svg),
+        productVisual(p, 'thumb'),
         h('div', {}, h('strong', { text: p.name }), h('small', { text: q + ' × ' + eur.format(p.price) + ' = ' + eur.format(q * p.price) })),
         stepper(id, q)));
     });
@@ -677,8 +733,7 @@
     if (l.art === 'Lieferung') body.appendChild(carNote(o.zahlung));
     state.cart.forEach(function (q, id) {
       var p = productById(id); if (!p) return;
-      var a = art(p);
-      body.appendChild(h('div', { class: 'line' }, h('div', { class: 'thumb', style: 'background:' + a.bg }, a.svg),
+      body.appendChild(h('div', { class: 'line' }, productVisual(p, 'thumb'),
         h('div', {}, h('strong', { text: q + ' × ' + p.name })), h('span', { text: eur.format(q * p.price) })));
     });
 
@@ -785,6 +840,7 @@
     if (state.order.lieferortId && !location()) state.order.lieferortId = null;
     renderDelivery(); renderChips(); renderProducts(); renderCartBadge();
     renderAccountBtn();
+    renderHeroPhoto();
     if (cat.accounts) api('/me').then(function (d) { if (d.kunde) setKunde(d.kunde); else if (state.order.customerFromAccount) { state.order.customerFromAccount = false; saveOrder(); } }).catch(function () {});
   }).catch(function (e) {
     clear($('products')).appendChild(h('div', { class: 'empty', text: e.message }));

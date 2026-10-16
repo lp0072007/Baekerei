@@ -183,6 +183,14 @@ Ergänzt die Datenbank um Lieferorte, Zeitfenster, fehlende Spalten und die Shop
 Vorhandene Daten bleiben erhalten; der Befehl darf mehrmals laufen. Bei einer Fehlermeldung diese an den Projektpartner schicken.
 Nach jedem `git pull` mit neuen Shop-Funktionen (z. B. Zahlungsart, Kundenkonten) noch einmal ausführen.
 
+## Schritt 4c – Produktfotos laden (einmalig)
+
+```powershell
+npm run fotos
+```
+Lädt freie Fotos von Pexels nach `public/img/shop` (Liste in `scripts/fotos.json`). Ohne Fotos zeigt der Shop die Zeichnungen.
+Ein Foto tauschen: auf pexels.com ein Bild suchen, die Zahl am Ende der Adresse in `scripts/fotos.json` eintragen, dann `npm run fotos -- --neu`.
+
 ## Schritt 5 – Verbindung testen und starten
 
 ```powershell

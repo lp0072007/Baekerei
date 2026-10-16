@@ -256,3 +256,16 @@ a { color: inherit; }
 @media (max-width: 760px) { .account-label { display: none; } .account-btn { padding: 0 12px; margin-left: auto; } .account-btn:not([hidden]) + .cart-btn { margin-left: 0; } }
 @media (max-width: 420px) { .logo small { display: none; } }
 .pay-hint { margin: 12px 0 0; }
+
+/* Produktfotos: einheitlicher Zuschnitt und warmer Farbton */
+:root { --photo-filter: sepia(.14) saturate(1.08) contrast(1.04) brightness(1.02); }
+.pimg.photo, .thumb.photo { position: relative; overflow: hidden; background: #e9d6bd; padding: 0; }
+.pimg.photo { height: 190px; }
+.pimg.photo img, .thumb.photo img { display: block; width: 100%; height: 100%; object-fit: cover; filter: var(--photo-filter); transition: transform .35s ease; }
+.pimg.photo::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(255, 196, 120, .10) 0%, rgba(122, 62, 29, .16) 100%); }
+.pcard:hover .pimg.photo img { transform: scale(1.04); }
+.hero-photo { position: relative; margin: 0; width: min(520px, 100%); aspect-ratio: 4 / 3; border-radius: 28px; overflow: hidden; box-shadow: 0 2px 6px rgba(91,44,19,.08), 0 24px 60px rgba(91,44,19,.22); transform: rotate(-1.2deg); }
+.hero-photo img { width: 100%; height: 100%; object-fit: cover; filter: var(--photo-filter); }
+.hero-photo figcaption { position: absolute; left: 16px; bottom: 16px; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: rgba(251, 246, 238, .94); color: var(--crust-2); font-weight: 800; font-size: 14px; box-shadow: 0 6px 18px rgba(0,0,0,.12); }
+.bread-plate[hidden] { display: none; }
+@media (max-width: 760px) { .pimg.photo { height: 130px; } .hero-photo { width: 100%; transform: none; } }

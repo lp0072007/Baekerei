@@ -46,6 +46,15 @@ npm run setup-shop
 
 Runs `sql/setup-shop.sql` against `DB_DEFAULT_DATABASE`: creates missing tables, adds missing columns (existing data is kept, existing names like `Bezeichnung` or `Menge` are reused), adds the tables `Lieferort` and `Zeitfenster`, the shop products, the columns `Zahlungsart`, `Benutzername` and `PasswortHash` (scrypt hash) and the view `vShopBestellungen`. Admins close orders on the **Aufträge** page. Safe to run more than once. With a limited SQL login, also grant `INSERT` on `Kunde`, `Bestellung`, `Bestellposition` and `Zeitfenster`.
 
+### Product photos
+
+```bash
+npm run fotos          # missing photos only
+npm run fotos -- --neu # reload all
+```
+
+Downloads free Pexels photos (IDs in `scripts/fotos.json`) cropped to 4:3 into `public/img/shop/<key>.jpg` and writes `QUELLEN.txt`. The shop picks a photo by product name (Cola, Fanta, Semmel, Brot …) and falls back to the drawn icon when a file is missing. A shared CSS colour filter gives all photos the same warm tone.
+
 ## Setup checklist (secure)
 
 1. `npm run secret` and put the output into `SESSION_SECRET` (the app refuses to start without it)
