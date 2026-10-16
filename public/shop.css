@@ -255,3 +255,4 @@ a { color: inherit; }
 .foot-stack { display: grid; gap: 10px; }
 @media (max-width: 760px) { .account-label { display: none; } .account-btn { padding: 0 12px; margin-left: auto; } .account-btn:not([hidden]) + .cart-btn { margin-left: 0; } }
 @media (max-width: 420px) { .logo small { display: none; } }
+.pay-hint { margin: 12px 0 0; }

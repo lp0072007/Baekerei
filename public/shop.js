@@ -486,6 +486,7 @@
     ['email', 'E-Mail', 'email', 'email', true],
     ['telefon', 'Telefon (optional)', 'tel', 'tel', false],
   ];
+  function cashAllowed() { return !state.catalog.accounts || !!state.kunde; }
   function contactOk(c) { return (c.vorname || '').trim() && (c.nachname || '').trim() && EMAIL_RE.test((c.email || '').trim()); }
   function fromAccount(k) { return { vorname: k.vorname || '', nachname: k.nachname || '', email: k.email || '', telefon: k.telefon || '' }; }
 
@@ -665,6 +666,9 @@
 
   function stepReview(body, foot) {
     var o = state.order, l = location(), c = o.customer;
+    var canCash = cashAllowed();
+    if (!canCash) o.zahlung = 'karte';
+    else if (o.zahlung !== 'karte') o.zahlung = 'bar';
     var dl = h('dl');
     [['Wohin', l.name], ['Wann', whenText()], ['Name', (c.vorname || '') + ' ' + (c.nachname || '')], ['E-Mail', c.email]]
       .concat(c.telefon ? [['Telefon', c.telefon]] : [])
@@ -678,13 +682,16 @@
         h('div', {}, h('strong', { text: q + ' × ' + p.name })), h('span', { text: eur.format(q * p.price) })));
     });
 
-    // Zahlungsart: Karte ist im Übungsprojekt nur angedeutet, die Felder sind gesperrt
-    if (o.zahlung !== 'karte') o.zahlung = 'bar';
+    // Zahlungsart: Gäste zahlen vorab per Karte, bar nur mit Kundenkonto.
+    // Karte ist im Übungsprojekt nur angedeutet, die Felder sind gesperrt.
     var pickPay = function (z) { return function () { o.zahlung = z; saveOrder(); renderPanel(); }; };
     var pay = h('div', { class: 'options two', role: 'radiogroup', 'aria-label': 'Zahlungsart' },
-      option('zahlung', o.zahlung === 'bar', pickPay('bar'), 'cash', 'Bar', l.art === 'Lieferung' ? 'Beim Lieferauto' : 'Bei der Abholung'),
+      option('zahlung', o.zahlung === 'bar', pickPay('bar'), 'cash', 'Bar', canCash ? (l.art === 'Lieferung' ? 'Beim Lieferauto' : 'Bei der Abholung') : 'Nur mit Kundenkonto', null, false, !canCash),
       option('zahlung', o.zahlung === 'karte', pickPay('karte'), 'card', 'Karte', 'Online, nur Demo'));
     var payGroup = h('div', { class: 'group pay' }, h('h3', { text: 'Bezahlung' }), pay);
+    if (!canCash) payGroup.appendChild(h('div', { class: 'login-hint pay-hint' },
+      h('span', { text: 'Als Gast nur Kartenzahlung. Bar geht mit Kundenkonto.' }),
+      h('button', { class: 'link-btn', type: 'button', text: 'Anmelden', onclick: function () { state.accountMode = 'login'; state.returnStep = 'review'; state.step = 'account'; renderPanel(); } })));
     if (o.zahlung === 'karte') payGroup.appendChild(cardDemo());
     body.appendChild(payGroup);
 

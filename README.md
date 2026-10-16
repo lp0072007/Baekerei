@@ -2,7 +2,7 @@
 
 A bakery web shop plus an admin area (database browser) for **Microsoft SQL Server**.
 
-- **Shop (`/`):** public bakery start page. Customers put products from the `Produkt` table into a cart and order bindingly as guests (name, e-mail, optional phone) or with a customer account (username + password, details saved in `Kunde`, stay signed in for 30 days), paying cash or by card (card is a locked demo form, nothing is charged): delivery to HTL Hollabrunn, Lebensmitteltechnologie or HLW in the school's fixed time window (free) or in an own window (2 € per started 10 minutes, 8:00–17:00, must not overlap fixed or already booked windows), or pickup at the bakery (Mo–Sa 6:00–18:00). Orders close 60 minutes before delivery/pickup. Run `npm run setup-shop` once to prepare the database.
+- **Shop (`/`):** public bakery start page. Customers put products from the `Produkt` table into a cart and order bindingly as guests (name, e-mail, optional phone) or with a customer account (username + password, details saved in `Kunde`, stay signed in for 30 days), paying by card as a guest (card is a locked demo form, nothing is charged) or, with an account, also in cash: delivery to HTL Hollabrunn, Lebensmitteltechnologie or HLW in the school's fixed time window (free) or in an own window (2 € per started 10 minutes, 8:00–17:00, must not overlap fixed or already booked windows), or pickup at the bakery (Mo–Sa 6:00–18:00). Orders close 60 minutes before delivery/pickup. Run `npm run setup-shop` once to prepare the database.
 - **Admin (`/admin`):** login for staff, leads to the database browser below. The view `vShopBestellungen` lists all shop orders.
 
 - **Login page:** only the configured users can get in.
