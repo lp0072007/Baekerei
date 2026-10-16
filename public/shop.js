@@ -9,6 +9,8 @@
   var eur = new Intl.NumberFormat('de-AT', { style: 'currency', currency: 'EUR' });
   var WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
   var WEEKDAYS_LONG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+  var CAR_NOTE = 'Unser Lieferauto steht im Zeitfenster vor der Schule. Bitte zum Auto kommen und dort bar bezahlen.';
+  function carNote() { return h('div', { class: 'msg info' }, icon('truck', 'icon-sm'), h('span', { text: CAR_NOTE })); }
 
   function h(tag, props) {
     var node = document.createElement(tag);
@@ -111,7 +113,7 @@
     filter: 'Alle',
     cart: new Map(Object.entries(load('cart') || {}).map(function (e) { return [Number(e[0]), e[1]]; })),
     step: 'cart',
-    order: load('order') || { lieferortId: null, datum: null, fenster: 'fix', beginn: null, dauer: 20, abholzeit: null, customer: {}, bemerkung: '' },
+    order: load('order') || { lieferortId: null, datum: null, fenster: 'fix', beginn: null, dauer: 20, abholzeit: null, customer: {} },
     taken: {},
     done: null,
   };
@@ -381,7 +383,7 @@
         if (days.indexOf(o.datum) === -1) o.datum = days[0] || null;
         saveOrder(); renderPanel();
       }, pickup ? 'store' : 'school', l.name,
-      pickup ? 'Selbst abholen, ' + r.pickupFrom + '–' + r.pickupTo + ' Uhr' : l.fixed ? 'Fixes Zeitfenster ' + l.fixed.beginn + '–' + l.fixed.ende : '',
+      pickup ? 'Selbst abholen, ' + r.pickupFrom + '–' + r.pickupTo + ' Uhr' : l.fixed ? 'Lieferauto vor der Schule, ' + l.fixed.beginn + '–' + l.fixed.ende : 'Lieferauto vor der Schule',
       pickup ? 'gratis' : 'Lieferung'));
     });
     body.appendChild(h('div', { class: 'group' }, h('h3', { text: 'Wohin?' }), where));
@@ -460,6 +462,7 @@
       }
     }
     body.appendChild(timeGroup);
+    if (l.art === 'Lieferung') body.appendChild(carNote());
 
     var err = deliveryError();
     if (err && (o.abholzeit || o.beginn || o.fenster === 'fix')) body.appendChild(h('div', { class: 'msg err' }, icon('alert', 'icon-sm'), h('span', { text: err })));
@@ -484,10 +487,6 @@
       inputs[f[0]] = inp;
       grid.appendChild(h('div', { class: 'field' + (f[0] === 'email' ? ' wide' : '') }, h('label', { for: 'f_' + f[0], text: f[1] }), inp));
     });
-    var note = h('textarea', { id: 'f_note', maxLength: 200, placeholder: 'z. B. Klasse 5AHWII, Raum 214' });
-    note.value = state.order.bemerkung || '';
-    note.addEventListener('input', function () { state.order.bemerkung = note.value; saveOrder(); });
-    grid.appendChild(h('div', { class: 'field wide' }, h('label', { for: 'f_note', text: 'Hinweis zur Lieferung (optional)' }), note));
     body.appendChild(grid);
     body.appendChild(h('p', { class: 'hint', text: 'Kein Konto nötig. Mit derselben E-Mail erkennen wir dich beim nächsten Mal wieder.' }));
 
@@ -513,9 +512,10 @@
     var o = state.order, l = location(), c = o.customer;
     var dl = h('dl');
     [['Wohin', l.name], ['Wann', whenText()], ['Name', (c.vorname || '') + ' ' + (c.nachname || '')], ['E-Mail', c.email]]
-      .concat(c.telefon ? [['Telefon', c.telefon]] : []).concat(o.bemerkung ? [['Hinweis', o.bemerkung]] : [])
+      .concat(c.telefon ? [['Telefon', c.telefon]] : [])
       .forEach(function (p) { dl.appendChild(h('dt', { text: p[0] })); dl.appendChild(h('dd', { text: p[1] })); });
     body.appendChild(h('div', { class: 'review' }, dl));
+    if (l.art === 'Lieferung') body.appendChild(carNote());
     state.cart.forEach(function (q, id) {
       var p = productById(id); if (!p) return;
       var a = art(p);
@@ -529,7 +529,7 @@
     cb.checked = !!o.verbindlich;
     var send = h('button', { class: 'btn btn-primary btn-block', type: 'button', disabled: !o.verbindlich }, icon('check', 'icon-sm'), 'Verbindlich bestellen · ' + eur.format(itemsTotal() + surcharge()));
     cb.addEventListener('change', function () { o.verbindlich = cb.checked; send.disabled = !cb.checked; });
-    var confirm = h('label', { class: 'confirm', for: 'binding' }, cb, h('span', { text: 'Ich bestelle verbindlich und bezahle bei Übergabe in bar.' }));
+    var confirm = h('label', { class: 'confirm', for: 'binding' }, cb, h('span', { text: l.art === 'Lieferung' ? 'Ich bestelle verbindlich, hole die Bestellung am Lieferauto vor der Schule ab und bezahle dort bar.' : 'Ich bestelle verbindlich und bezahle bei der Abholung bar.' }));
 
     send.addEventListener('click', function () {
       send.disabled = true;
@@ -544,7 +544,6 @@
         ende: o.fenster === 'eigen' ? fromMin(toMin(o.beginn) + o.dauer) : null,
         abholzeit: l.art === 'Abholung' ? o.abholzeit : null,
         customer: { vorname: c.vorname, nachname: c.nachname, email: c.email, telefon: c.telefon },
-        bemerkung: o.bemerkung,
         verbindlich: true,
       }).then(function (res) {
         state.done = res;
@@ -575,7 +574,8 @@
       h('div', { class: 'seal' }, icon('check')),
       h('h3', { text: 'Bestellung eingegangen' }),
       h('div', { class: 'order-no', text: 'Nr. ' + d.orderId }),
-      h('div', { class: 'review' }, dl, h('ul', {}, d.lines.map(function (x) { return h('li', { text: x.qty + ' × ' + x.name }); })))));
+      h('div', { class: 'review' }, dl, h('ul', {}, d.lines.map(function (x) { return h('li', { text: x.qty + ' × ' + x.name }); }))),
+      d.art === 'Lieferung' ? carNote() : null));
     foot.appendChild(h('button', { class: 'btn btn-ghost btn-block', type: 'button', text: 'Weiter einkaufen', onclick: closePanel }));
   }
 
