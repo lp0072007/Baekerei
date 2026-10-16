@@ -31,14 +31,45 @@ IF OBJECT_ID('dbo.Bestellposition', 'U') IS NULL
         PRIMARY KEY (BestellungID, ProduktID));
 GO
 
-/* ---------- 2. Schlüsselspalten prüfen ---------- */
-IF COL_LENGTH('dbo.Produkt', 'ProduktID') IS NULL
-   OR COL_LENGTH('dbo.Kunde', 'KundeID') IS NULL
-   OR COL_LENGTH('dbo.Bestellung', 'BestellungID') IS NULL
-   OR COL_LENGTH('dbo.Bestellung', 'KundeID') IS NULL
-   OR COL_LENGTH('dbo.Bestellposition', 'BestellungID') IS NULL
-   OR COL_LENGTH('dbo.Bestellposition', 'ProduktID') IS NULL
-    THROW 50001, N'Schlüsselspalten fehlen (ProduktID, KundeID, BestellungID). Bitte die Tabellenstruktur prüfen und an den Entwickler schicken.', 1;
+/* ---------- 2. Schlüsselspalten ermitteln (Primärschlüssel, z. B. ProduktID oder Produkt_ID) ---------- */
+IF OBJECT_ID('tempdb..#ShopKeys') IS NOT NULL DROP TABLE #ShopKeys;
+CREATE TABLE #ShopKeys (k sysname PRIMARY KEY, col sysname NULL);
+
+-- erste Spalte des Primärschlüssels einer Tabelle
+INSERT #ShopKeys (k, col)
+SELECT v.k, (SELECT TOP 1 c.name
+             FROM sys.indexes i
+             JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+             JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+             WHERE i.object_id = OBJECT_ID(v.t) AND i.is_primary_key = 1
+             ORDER BY ic.key_ordinal)
+FROM (VALUES ('ProduktPK', 'dbo.Produkt'), ('KundePK', 'dbo.Kunde'), ('BestellungPK', 'dbo.Bestellung')) AS v (k, t);
+
+-- Fremdschlüssel-Spalten: gleicher Name wie der Primärschlüssel oder übliche Schreibweisen
+DECLARE @produktPK sysname = (SELECT col FROM #ShopKeys WHERE k = 'ProduktPK');
+DECLARE @kundePK sysname = (SELECT col FROM #ShopKeys WHERE k = 'KundePK');
+DECLARE @bestellPK sysname = (SELECT col FROM #ShopKeys WHERE k = 'BestellungPK');
+
+INSERT #ShopKeys (k, col)
+SELECT v.k, (SELECT TOP 1 c.name
+             FROM sys.columns c
+             JOIN STRING_SPLIT(v.cands, ',') x ON c.name = LTRIM(RTRIM(x.value))
+             WHERE c.object_id = OBJECT_ID(v.t)
+             ORDER BY CHARINDEX(',' + c.name + ',', ',' + v.cands + ','))
+FROM (VALUES
+    ('BestellungKunde', 'dbo.Bestellung', ISNULL(@kundePK, '') + ',KundeID,Kunden_ID,Kunde_ID,KundenID'),
+    ('PositionBestellung', 'dbo.Bestellposition', ISNULL(@bestellPK, '') + ',BestellungID,Bestell_ID,Bestellung_ID,BestellID'),
+    ('PositionProdukt', 'dbo.Bestellposition', ISNULL(@produktPK, '') + ',ProduktID,Produkt_ID,ProduktNr')) AS v (k, t, cands);
+
+IF EXISTS (SELECT 1 FROM #ShopKeys WHERE col IS NULL)
+BEGIN
+    DECLARE @missing nvarchar(400) = (SELECT STRING_AGG(k, ', ') FROM #ShopKeys WHERE col IS NULL);
+    DECLARE @msg nvarchar(600) = N'Schlüsselspalten nicht gefunden: ' + @missing + N'. Bitte die Tabellenstruktur an den Entwickler schicken.';
+    THROW 50001, @msg, 1;
+END
+
+DECLARE @info nvarchar(600) = (SELECT STRING_AGG(k + '=' + col, ', ') FROM #ShopKeys);
+PRINT N'Schlüsselspalten: ' + @info;
 GO
 
 /* ---------- 3. Fehlende Spalten ergänzen ---------- */
@@ -84,16 +115,17 @@ EXEC #AddColumn 'dbo.Bestellposition', 'Anzahl,Menge,Stueck,Stück,Stueckzahl,St
 EXEC #AddColumn 'dbo.Bestellposition', 'Einzelpreis', 'Einzelpreis decimal(8,2) NULL';
 GO
 
--- Online-Bestellungen haben noch keinen Mitarbeiter: MitarbeiterID darf leer sein
-DECLARE @type nvarchar(200);
-SELECT @type = TYPE_NAME(c.user_type_id)
+-- Online-Bestellungen haben noch keinen Mitarbeiter: Mitarbeiter-Spalte darf leer sein
+DECLARE @col sysname, @type nvarchar(200);
+SELECT TOP 1 @col = c.name, @type = TYPE_NAME(c.user_type_id)
 FROM sys.columns c
-WHERE c.object_id = OBJECT_ID('dbo.Bestellung') AND c.name = 'MitarbeiterID' AND c.is_nullable = 0;
-IF @type IS NOT NULL
+WHERE c.object_id = OBJECT_ID('dbo.Bestellung') AND c.is_nullable = 0
+  AND c.name IN ('MitarbeiterID', 'Mitarbeiter_ID', 'MitarbeiterNr', 'Mitarbeiter');
+IF @col IS NOT NULL
 BEGIN
-    DECLARE @sql nvarchar(max) = N'ALTER TABLE dbo.Bestellung ALTER COLUMN MitarbeiterID ' + @type + N' NULL;';
+    DECLARE @sql nvarchar(max) = N'ALTER TABLE dbo.Bestellung ALTER COLUMN ' + QUOTENAME(@col) + N' ' + @type + N' NULL;';
     EXEC (@sql);
-    PRINT N'+ Bestellung.MitarbeiterID darf jetzt leer sein';
+    PRINT N'+ Bestellung.' + @col + N' darf jetzt leer sein';
 END
 GO
 
@@ -148,7 +180,8 @@ DECLARE @nameCol sysname = (SELECT TOP 1 name FROM sys.columns WHERE object_id =
 DECLARE @priceCol sysname = (SELECT TOP 1 name FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Produkt')
                              AND name IN ('Preis', 'Verkaufspreis', 'Stueckpreis', N'Stückpreis')
                              ORDER BY CASE name WHEN 'Preis' THEN 0 ELSE 1 END);
-DECLARE @identity bit = COLUMNPROPERTY(OBJECT_ID('dbo.Produkt'), 'ProduktID', 'IsIdentity');
+DECLARE @pk sysname = (SELECT col FROM #ShopKeys WHERE k = 'ProduktPK');
+DECLARE @identity bit = COLUMNPROPERTY(OBJECT_ID('dbo.Produkt'), @pk, 'IsIdentity');
 
 DECLARE @seed TABLE (Nr int IDENTITY, Name nvarchar(80), Kategorie nvarchar(40), Preis decimal(8,2), Beschreibung nvarchar(200));
 INSERT @seed (Name, Kategorie, Preis, Beschreibung) VALUES
@@ -183,8 +216,8 @@ BEGIN
         IF @identity = 1
             SET @sql = N'INSERT dbo.Produkt (' + QUOTENAME(@nameCol) + N', ' + QUOTENAME(@priceCol) + N', Kategorie, Beschreibung) VALUES (@n, @p, @k, @b);';
         ELSE
-            SET @sql = N'INSERT dbo.Produkt (ProduktID, ' + QUOTENAME(@nameCol) + N', ' + QUOTENAME(@priceCol) + N', Kategorie, Beschreibung)
-                         SELECT ISNULL(MAX(ProduktID), 0) + 1, @n, @p, @k, @b FROM dbo.Produkt WITH (UPDLOCK, HOLDLOCK);';
+            SET @sql = N'INSERT dbo.Produkt (' + QUOTENAME(@pk) + N', ' + QUOTENAME(@nameCol) + N', ' + QUOTENAME(@priceCol) + N', Kategorie, Beschreibung)
+                         SELECT ISNULL(MAX(' + QUOTENAME(@pk) + N'), 0) + 1, @n, @p, @k, @b FROM dbo.Produkt WITH (UPDLOCK, HOLDLOCK);';
         EXEC sp_executesql @sql, N'@n nvarchar(80), @p decimal(8,2), @k nvarchar(40), @b nvarchar(200)', @n = @name, @p = @preis, @k = @kat, @b = @beschr;
         PRINT N'+ Produkt: ' + @name;
     END
@@ -202,9 +235,15 @@ DECLARE @qtyCol sysname = (SELECT TOP 1 name FROM sys.columns WHERE object_id = 
 DECLARE @dateCol sysname = (SELECT TOP 1 name FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Bestellung')
                             AND name IN ('Datum', 'Bestelldatum', 'Bestellzeit')
                             ORDER BY CASE name WHEN 'Datum' THEN 0 ELSE 1 END);
+DECLARE @pPK sysname = (SELECT col FROM #ShopKeys WHERE k = 'ProduktPK');
+DECLARE @kPK sysname = (SELECT col FROM #ShopKeys WHERE k = 'KundePK');
+DECLARE @bPK sysname = (SELECT col FROM #ShopKeys WHERE k = 'BestellungPK');
+DECLARE @bK sysname = (SELECT col FROM #ShopKeys WHERE k = 'BestellungKunde');
+DECLARE @posB sysname = (SELECT col FROM #ShopKeys WHERE k = 'PositionBestellung');
+DECLARE @posP sysname = (SELECT col FROM #ShopKeys WHERE k = 'PositionProdukt');
 DECLARE @sql nvarchar(max) = N'
 CREATE OR ALTER VIEW dbo.vShopBestellungen AS
-SELECT b.BestellungID AS Nr,
+SELECT b.' + QUOTENAME(@bPK) + N' AS Nr,
        b.Lieferdatum,
        CASE WHEN b.Abholzeit IS NOT NULL THEN CONVERT(varchar(5), b.Abholzeit, 108)
             ELSE CONVERT(varchar(5), z.Beginn, 108) + ''-'' + CONVERT(varchar(5), z.Ende, 108) END AS Uhrzeit,
@@ -212,13 +251,13 @@ SELECT b.BestellungID AS Nr,
        CASE WHEN z.Typ = N''eigen'' THEN N''eigenes Fenster'' WHEN z.Typ = N''fix'' THEN N''fixes Fenster'' ELSE N''Abholung'' END AS Zeitfenster,
        LTRIM(CONCAT(k.Vorname, '' '', k.Nachname)) AS Kunde,
        (SELECT STRING_AGG(CONCAT(bp.' + QUOTENAME(@qtyCol) + N', ''x '', p.' + QUOTENAME(@nameCol) + N'), '', '')
-          FROM dbo.Bestellposition bp JOIN dbo.Produkt p ON p.ProduktID = bp.ProduktID
-         WHERE bp.BestellungID = b.BestellungID) AS Positionen,
+          FROM dbo.Bestellposition bp JOIN dbo.Produkt p ON p.' + QUOTENAME(@pPK) + N' = bp.' + QUOTENAME(@posP) + N'
+         WHERE bp.' + QUOTENAME(@posB) + N' = b.' + QUOTENAME(@bPK) + N') AS Positionen,
        b.Gesamtbetrag,
        b.Status,
        b.' + QUOTENAME(@dateCol) + N' AS BestelltAm
 FROM dbo.Bestellung b
-JOIN dbo.Kunde k ON k.KundeID = b.KundeID
+JOIN dbo.Kunde k ON k.' + QUOTENAME(@kPK) + N' = b.' + QUOTENAME(@bK) + N'
 LEFT JOIN dbo.Lieferort l ON l.LieferortID = b.LieferortID
 LEFT JOIN dbo.Zeitfenster z ON z.ZeitfensterID = b.ZeitfensterID
 WHERE b.LieferortID IS NOT NULL;';
