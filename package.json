@@ -10,8 +10,7 @@
     "hash-password": "node hash-password.js",
     "make-cert": "node make-cert.js",
     "secret": "node -e \"console.log(require('crypto').randomBytes(48).toString('hex'))\"",
-    "setup-shop": "node setup-shop.js",
-    "fotos": "node scripts/load-photos.js"
+    "setup-shop": "node setup-shop.js"
   },
   "engines": {
     "node": ">=18"
