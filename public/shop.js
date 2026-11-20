@@ -713,7 +713,8 @@
     var confirmText = o.zahlung === 'karte'
       ? (l.art === 'Lieferung' ? 'Ich bestelle verbindlich, zahle per Karte und hole die Bestellung am Lieferauto vor der Schule ab.' : 'Ich bestelle verbindlich, zahle per Karte und hole die Bestellung in der Bäckerei ab.')
       : (l.art === 'Lieferung' ? 'Ich bestelle verbindlich, hole die Bestellung am Lieferauto vor der Schule ab und bezahle dort bar.' : 'Ich bestelle verbindlich und bezahle bei der Abholung bar.');
-    var confirm = h('label', { class: 'confirm', for: 'binding' }, cb, h('span', { text: confirmText }));
+    var confirm = h('label', { class: 'confirm', for: 'binding' }, cb, h('span', {}, confirmText + ' ',
+      h('a', { href: '/datenschutz', target: '_blank', rel: 'noopener', text: 'Datenschutz' })));
 
     send.addEventListener('click', function () {
       send.disabled = true;

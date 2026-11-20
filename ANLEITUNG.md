@@ -207,6 +207,63 @@ Beenden: im PowerShell-Fenster **Strg + C**.
 
 ---
 
+## SQL Server absichern (Punkte von der Tafel)
+
+Reihenfolge einhalten, sonst sperrt man sich aus. Vorher `npm run setup-shop` laufen lassen, solange noch ein Admin-Login in der `.env` steht.
+
+### 1. Eigener Port statt 1433, nur auf diesem Laptop
+1433 ist der Standardport und wird im Internet ständig abgesucht.
+1. **SQL Server Configuration Manager** → *SQL Server-Netzwerkkonfiguration* → *Protokolle für MSSQLSERVER* → **TCP/IP** → Eigenschaften.
+2. Reiter **IP-Adressen**:
+   - beim Eintrag mit **IP-Adresse 127.0.0.1**: *Aktiviert* = Ja, *TCP-Port* = **14330**, *Dynamische TCP-Ports* leer
+   - alle anderen Einträge: *Aktiviert* = Nein
+   - ganz unten **IPAll**: *TCP-Port* leer, *Dynamische TCP-Ports* leer
+3. Reiter **Protokoll**: *Alle überwachen* = **Nein** (sonst gelten die Einzel-Einstellungen nicht).
+4. Dienst **SQL Server (MSSQLSERVER)** neu starten.
+5. In der `.env`: `DB_PORT=14330`, dann `npm run check-db`.
+
+Damit ist die Datenbank nur noch vom Laptop selbst erreichbar.
+**Shared Memory** (die Verbindung, die SSMS lokal nutzt) kann Node.js nicht verwenden. Deshalb nutzt die App TCP/IP, aber eben nur auf 127.0.0.1.
+
+### 2. `sa` ersetzen: eingeschränkte Benutzer
+```powershell
+npm.cmd run sql-logins
+```
+Das Skript legt zwei Logins an, testet sie und trägt sie in die `.env` ein:
+- `baeckerei_app`: Daten lesen und schreiben, aber **keine Tabellen anlegen oder löschen**
+- `baeckerei_lesen`: **nur lesen**. SELECT-Abfragen in der SQL-Konsole laufen über diesen Login.
+
+Läuft die App danach (`npm.cmd start`), `sa` abschalten:
+```powershell
+npm.cmd run sql-logins -- --sa-aus
+```
+Das macht das Skript nur, wenn ein anderer Admin-Zugang bleibt (z. B. dein Windows-Konto in SSMS).
+Für diesen zweiten Aufruf muss noch einmal ein Admin-Login in der `.env` stehen. Alternativ in SSMS: `ALTER LOGIN [sa] DISABLE;`.
+Ohne Skript geht alles auch in SSMS mit `sql/sql-logins.sql`.
+
+### 3. Admin-Bereich nur im Schulnetz oder per VPN
+In der `.env`:
+```
+ADMIN_ALLOWED_IPS=localhost,192.168.0.0/16,10.0.0.0/8,100.64.0.0/10
+```
+`100.64.0.0/10` ist der Bereich von **Tailscale** (einfaches VPN). Der Shop bleibt für alle erreichbar, `/admin` und `/api` nur aus diesen Netzen.
+Wichtig: Hinter einem Tunnel oder Reverse Proxy muss `TRUST_PROXY=loopback` gesetzt sein (`start-demo.cmd` macht das automatisch).
+Soll der Lehrer bei der Vorführung über den Tunnel in den Admin-Bereich, `ADMIN_ALLOWED_IPS` leer lassen.
+
+### 4. Reverse Proxy statt Tunnel (für fixes Hosting)
+- **Caddy**: `deploy/Caddyfile`, holt das HTTPS-Zertifikat automatisch, sperrt `/admin` für fremde Netze
+- **Apache**: `deploy/apache-baeckerei.conf`, gleiche Regeln
+
+Die App bleibt auf `127.0.0.1:3000`, nur der Proxy ist von außen erreichbar. In der `.env`: `TRUST_PROXY=loopback`, `COOKIE_SECURE=true`.
+
+### 5. Impressum und Datenschutz
+Seiten `/impressum` und `/datenschutz`, Links unten im Shop. Eure Angaben in der `.env`:
+```
+IMPRESSUM_NAMEN=Vorname Nachname, Vorname Nachname
+IMPRESSUM_ADRESSE=Straße Nr., 2020 Hollabrunn
+IMPRESSUM_EMAIL=eure@adresse.at
+```
+
 ## Präsentieren mit Link für andere (Tunnel)
 
 Einmalig installieren:

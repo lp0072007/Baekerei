@@ -50,7 +50,7 @@ function checkStatement(text, allowed) {
       error: `Nicht erlaubt: ${blocked.join(', ')}. Freigegeben: ${allowed.join(', ')}`,
     };
   }
-  return { ok: true };
+  return { ok: true, statements: [...found], readOnly: [...found].every((k) => k === 'SELECT') };
 }
 
 module.exports = { checkStatement };

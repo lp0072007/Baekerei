@@ -59,6 +59,8 @@ const config = {
   maxRows: int(process.env.MAX_ROWS, 5000),
   defaultDatabase: process.env.DB_DEFAULT_DATABASE || '',
   allowedDatabases: list(process.env.DB_ALLOWED_DATABASES),
+  // Admin-Bereich nur aus diesen Netzen (z. B. Schulnetz oder VPN), leer = überall
+  adminAllowedIps: list(process.env.ADMIN_ALLOWED_IPS),
   db: {
     server: process.env.DB_SERVER || 'localhost',
     port: instanceName ? undefined : int(process.env.DB_PORT, 1433),
@@ -125,7 +127,15 @@ if (plainUsers.length) {
 
 if (/^sa$/i.test(config.db.user || '')) {
   console.warn('WARNUNG: Die App verbindet sich als "sa" (volle Server-Rechte).');
-  console.warn('         Empfohlen: eigener SQL-Login mit nur SELECT/INSERT (siehe README).\n');
+  console.warn('         Eingeschränkte Logins anlegen und sa abschalten: npm run sql-logins\n');
+}
+if (config.adminAllowedIps.length && !config.trustProxy) {
+  console.log(`Admin-Bereich nur aus: ${config.adminAllowedIps.join(', ')}`);
+  console.log('  Hinter Tunnel oder Reverse Proxy unbedingt TRUST_PROXY=loopback setzen, sonst wirkt jeder Besucher wie localhost.\n');
+}
+if (!instanceName && config.db.port === 1433) {
+  console.warn('HINWEIS: SQL Server läuft auf dem Standardport 1433 (wird oft gescannt).');
+  console.warn('         Besser eigener Port nur auf 127.0.0.1, siehe ANLEITUNG "SQL Server absichern".\n');
 }
 
 let tlsOptions = null;
@@ -145,10 +155,16 @@ const audit = createAuditLog(config.auditLog);
 
 const pools = new Map();
 
-function getPool(database) {
-  const key = database || '';
+// Optional second SQL login with read rights only (DB_READ_USER): used for SELECT in the SQL console
+config.dbRead = process.env.DB_READ_USER
+  ? { ...config.db, user: process.env.DB_READ_USER, password: process.env.DB_READ_PASSWORD }
+  : null;
+
+function getPool(database, kind = 'app') {
+  const base = kind === 'read' && config.dbRead ? config.dbRead : config.db;
+  const key = (base === config.dbRead ? 'read:' : 'app:') + (database || '');
   if (!pools.has(key)) {
-    const pool = new sql.ConnectionPool({ ...config.db, database: database || undefined });
+    const pool = new sql.ConnectionPool({ ...base, database: database || undefined });
     const connecting = pool.connect().catch((err) => {
       pools.delete(key);
       throw err;
@@ -300,12 +316,53 @@ app.use(
 app.use('/static', express.static(path.join(__dirname, 'public'), { index: false }));
 
 // Public bakery shop
+// Impressum und Datenschutz: Angaben aus der .env (IMPRESSUM_NAMEN, IMPRESSUM_EMAIL, ...)
+const escapeHtml = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const legalValues = {
+  NAMEN: process.env.IMPRESSUM_NAMEN || 'Projektteam „Fabs & Olsch“',
+  SCHULE: process.env.IMPRESSUM_SCHULE || 'HTL Hollabrunn',
+  ADRESSE: process.env.IMPRESSUM_ADRESSE || '2020 Hollabrunn, Österreich',
+  EMAIL: process.env.IMPRESSUM_EMAIL || 'über die Schule',
+};
+for (const page of ['impressum', 'datenschutz']) {
+  const file = path.join(__dirname, 'views', `${page}.html`);
+  app.get(`/${page}`, (req, res) => {
+    const html = fs.readFileSync(file, 'utf8').replace(/\{\{(\w+)\}\}/g, (m, k) => escapeHtml(legalValues[k] ?? m));
+    res.set('Cache-Control', 'no-store').type('html').send(html);
+  });
+}
+
 app.get('/', (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.sendFile(path.join(__dirname, 'views', 'shop.html'));
 });
 
 // Admin area: login form, or the database browser when already logged in
+// Admin-Bereich nur aus erlaubten Netzen (Schulnetz, VPN). Kunden-Shop bleibt öffentlich.
+function ipv4ToInt(ip) {
+  const p = ip.split('.').map(Number);
+  return p.length === 4 && p.every((n) => n >= 0 && n <= 255) ? ((p[0] << 24) >>> 0) + (p[1] << 16) + (p[2] << 8) + p[3] : null;
+}
+function ipAllowed(ip, rules) {
+  const addr = String(ip || '').replace(/^::ffff:/, '');
+  return rules.some((rule) => {
+    if (rule === 'localhost') return addr === '127.0.0.1' || addr === '::1';
+    const [net, bits] = rule.split('/');
+    const a = ipv4ToInt(addr), n = ipv4ToInt(net);
+    if (a === null || n === null) return addr === rule;
+    const len = bits === undefined ? 32 : Number(bits);
+    const mask = len === 0 ? 0 : (~0 << (32 - len)) >>> 0;
+    return (a & mask) === (n & mask);
+  });
+}
+function adminNetwork(req, res, next) {
+  if (!config.adminAllowedIps.length || ipAllowed(req.ip, config.adminAllowedIps)) return next();
+  audit.write('admin_network_blocked', { ip: req.ip, path: req.originalUrl });
+  if (req.originalUrl.startsWith('/api/')) return res.status(403).json({ error: 'Admin-Bereich nur im Schulnetz oder per VPN erreichbar.' });
+  return res.status(403).type('text/plain; charset=utf-8').send('Der Admin-Bereich ist nur im Schulnetz oder per VPN erreichbar.');
+}
+app.use(['/admin', '/login', '/logout', '/api'], adminNetwork);
+
 app.get('/admin', (req, res) => {
   const s = req.session;
   const loggedIn = s.user && Date.now() - (s.loginAt || 0) <= config.sessionMaxMs;
@@ -422,7 +479,9 @@ api.post(
       return res.status(403).json({ error: check.error });
     }
 
-    const pool = await getPool(database);
+    // reine Leseabfragen laufen über den Lese-Login, falls eingerichtet
+    const login = check.readOnly && config.dbRead ? 'read' : 'app';
+    const pool = await getPool(database, login);
     const started = Date.now();
     let result;
     try {
@@ -454,6 +513,7 @@ api.post(
       ms: durationMs,
       rows: resultSets.reduce((n, rs) => n + rs.totalRows, 0),
       rowsAffected: (result.rowsAffected || []).reduce((a, b) => a + b, 0),
+      login: login === 'read' ? config.dbRead.user : config.db.user,
     });
     res.json({ database, durationMs, rowsAffected: result.rowsAffected, resultSets });
   })

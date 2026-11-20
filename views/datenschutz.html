@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Datenschutz · Bäckerei</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,800&family=Nunito+Sans:wght@400;600;700;800&display=swap">
+  <link rel="stylesheet" href="/static/shop.css">
+</head>
+<body class="legal-page">
+  <header class="topbar">
+    <a class="logo" href="/"><span><strong>Bäckerei</strong><small>Frisch gebacken · Hollabrunn</small></span></a>
+    <a class="back-link" href="/">← Zurück zum Shop</a>
+  </header>
+  <main class="legal">
+    <p class="eyebrow">Rechtliches</p>
+    <h1>Datenschutzerklärung</h1>
+    <p class="legal-note">Kurz und ehrlich: welche Daten diese App speichert, wofür und wie lange. Grundlage ist die Datenschutz-Grundverordnung (DSGVO).</p>
+
+    <h2>Verantwortlich</h2>
+    <p>{{NAMEN}}, Schulprojekt an der {{SCHULE}}, {{ADRESSE}}, E-Mail: {{EMAIL}}</p>
+
+    <h2>Welche Daten wir speichern</h2>
+    <table class="legal-table">
+      <thead><tr><th>Daten</th><th>Wofür</th><th>Grundlage</th></tr></thead>
+      <tbody>
+        <tr><td>Vorname, Nachname, E-Mail, Telefon (freiwillig)</td><td>Bestellung zuordnen und übergeben</td><td>Vertrag (Art. 6 Abs. 1 lit. b)</td></tr>
+        <tr><td>Bestellungen: Produkte, Menge, Ort, Zeitfenster, Betrag, Zahlungsart</td><td>Bestellung ausführen, Abrechnung</td><td>Vertrag (Art. 6 Abs. 1 lit. b)</td></tr>
+        <tr><td>Kundenkonto: Benutzername, Passwort nur als scrypt-Hash</td><td>Anmelden, Daten vorausfüllen</td><td>Einwilligung (Art. 6 Abs. 1 lit. a)</td></tr>
+        <tr><td>IP-Adresse im Protokoll (Audit-Log)</td><td>Missbrauch erkennen, z. B. zu viele Bestellungen oder Anmeldeversuche</td><td>berechtigtes Interesse (Art. 6 Abs. 1 lit. f)</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Cookies und Speicher im Browser</h2>
+    <p>Nur technisch nötige Speicher, deshalb kein Cookie-Banner:</p>
+    <ul>
+      <li><strong>Sitzungs-Cookie</strong> (<code>dbbrowser.sid</code>): hält die Anmeldung. Endet beim Abmelden, nach 30 Minuten ohne Aktivität oder, mit „Angemeldet bleiben“, nach 30 Tagen.</li>
+      <li><strong>Lokaler Speicher</strong>: Warenkorb und zuletzt gewählte Lieferung bleiben im eigenen Browser, damit beim Neuladen nichts verloren geht. Diese Daten gehen nicht an den Server, bis du bestellst.</li>
+    </ul>
+    <p>Keine Werbung, keine Analyse-Tools, keine Weitergabe an Dritte. Schriften werden von Google Fonts geladen, dabei sieht Google deine IP-Adresse.</p>
+
+    <h2>Wo die Daten liegen</h2>
+    <p>In einer SQL-Server-Datenbank auf dem Projekt-Laptop. Die App greift mit einem eingeschränkten Datenbank-Benutzer zu, Passwörter werden nie im Klartext gespeichert.</p>
+
+    <h2>Wie lange</h2>
+    <p>Bestellungen und Kundendaten bis zum Ende des Schulprojekts, danach werden sie gelöscht. Das Protokoll mit IP-Adressen höchstens 30 Tage.</p>
+
+    <h2>Deine Rechte</h2>
+    <p>Du kannst jederzeit Auskunft, Berichtigung oder Löschung deiner Daten verlangen und eine Einwilligung widerrufen: einfach eine E-Mail an {{EMAIL}}. Deine Kontodaten kannst du unter „Mein Konto“ selbst ändern. Beschwerden sind bei der österreichischen Datenschutzbehörde (dsb.gv.at) möglich.</p>
+
+    <p class="legal-links"><a href="/impressum">Impressum</a> · <a href="/">Zum Shop</a></p>
+  </main>
+</body>
+</html>

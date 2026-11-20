@@ -11,7 +11,8 @@
     "make-cert": "node make-cert.js",
     "secret": "node -e \"console.log(require('crypto').randomBytes(48).toString('hex'))\"",
     "setup-shop": "node setup-shop.js",
-    "demo-daten": "node demo-daten.js"
+    "demo-daten": "node demo-daten.js",
+    "sql-logins": "node sql-logins.js"
   },
   "engines": {
     "node": ">=18"

@@ -50,6 +50,15 @@ Runs `sql/setup-shop.sql` against `DB_DEFAULT_DATABASE`: creates missing tables,
 
 The admin area has a **Dashboard** (revenue per day, KPIs, top products, revenue per delivery location, payment split) and an **Aufträge** page. `npm run demo-daten` adds about 80 marked sample orders for the last 14 days so the charts have data; `npm run demo-daten -- --weg` removes them again.
 
+### Hardening (3-tier checklist)
+
+- `npm run sql-logins` replaces `sa` with `baeckerei_app` (SELECT/INSERT/UPDATE/DELETE, no DDL) and `baeckerei_lesen` (SELECT only, used for SELECT in the SQL console); `-- --sa-aus` then disables `sa` if another sysadmin remains. Manual version: `sql/sql-logins.sql`.
+- Run SQL Server on its own port bound to 127.0.0.1 instead of 1433 (`DB_PORT`, see ANLEITUNG).
+- `ADMIN_ALLOWED_IPS` limits `/admin` and `/api` to school LAN / VPN ranges; the shop stays public.
+- Reverse proxy examples: `deploy/Caddyfile`, `deploy/apache-baeckerei.conf`.
+- `/impressum` and `/datenschutz` (values from `IMPRESSUM_*`), audit log entries are pruned after `AUDIT_RETENTION_DAYS` (30).
+- API reference: `docs/API.md`.
+
 ## Setup checklist (secure)
 
 1. `npm run secret` and put the output into `SESSION_SECRET` (the app refuses to start without it)

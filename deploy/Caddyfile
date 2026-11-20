@@ -1,0 +1,23 @@
+# Caddy als Reverse Proxy vor der Bäckerei-App
+# - holt automatisch ein HTTPS-Zertifikat (Let's Encrypt) für den Namen unten
+# - die App selbst bleibt auf 127.0.0.1:3000 und ist von außen nicht direkt erreichbar
+# - Admin-Bereich nur aus Schulnetz und VPN (Tailscale/WireGuard)
+# In der .env der App: TRUST_PROXY=loopback und COOKIE_SECURE=true
+# Start: caddy run --config deploy/Caddyfile
+
+baeckerei.example.at {
+	encode zstd gzip
+
+	@adminVonAussen {
+		path /admin* /api/* /login /logout
+		not remote_ip 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10
+	}
+	respond @adminVonAussen "Admin-Bereich nur im Schulnetz oder per VPN" 403
+
+	reverse_proxy 127.0.0.1:3000
+
+	header -Server
+	log {
+		output file logs/caddy-access.log
+	}
+}
