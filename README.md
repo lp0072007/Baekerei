@@ -123,3 +123,7 @@ GRANT INSERT, UPDATE TO dbbrowser;               -- INSERT + edit (add DELETE on
 | Browser | Strict Content Security Policy, clickjacking protection, Origin check on POST requests, data always rendered as text |
 | Traceability | Audit log (`logs/audit.log`) of logins, failed logins, lockouts, queries, blocked queries and errors |
 | Secrets | `.env`, `logs/` and `certs/` are excluded from git |
+
+## Entstehung
+
+Projekt für den Unterricht an der HTL Hollabrunn. Konzept, Anforderungen und Tests stammen von uns; beim Programmieren habe ich [Claude](https://claude.ai) (KI-Assistent von Anthropic) als Unterstützung eingesetzt – daher taucht Claude in manchen Commits als Co-Autor auf.

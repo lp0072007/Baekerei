@@ -344,7 +344,7 @@ Das sind die Logins **für die Webseite** (nicht für SQL Server).
 
 **Einfach (zum Testen):** Benutzer:Passwort, durch Komma getrennt:
 ```env
-APP_USERS=Fabian:WI01,Oli:WI01,Schuetti:WI01
+APP_USERS=Fabian:WI02,Oli:WI02,Schuetti:WI02
 ```
 Das funktioniert, die App zeigt beim Start aber eine Warnung, weil die Passwörter im Klartext stehen.
 
@@ -439,7 +439,7 @@ HTTPS=false
 TLS_CERT=certs/cert.pem
 TLS_KEY=certs/key.pem
 
-APP_USERS=Fabian:WI01,Oli:WI01,Schuetti:WI01
+APP_USERS=Fabian:WI02,Oli:WI02,Schuetti:WI02
 AUDIT_LOG=logs/audit.log
 
 DB_SERVER=localhost
